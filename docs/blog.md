@@ -16,18 +16,18 @@
 ```mermaid
 flowchart LR
   G[blogリポジトリ] -->|GitHub Actions| R[GHCR]
-  H[homelabリポジトリ] -->|kubectl / Flux| K[k3s]
+  H[homelabリポジトリ] -->|kubectl| K[k3s]
   R -->|イメージ取得| K
   V[閲覧者] --> C[Cloudflare] <-->|Tunnel| D[cloudflared] --> N[nginx]
 ```
 
 HTTPSはCloudflareが受け持つ。クラスタ側での証明書の管理は要らない。
 
-配信にはnginxを使う。TraefikやOpenRestyを使わない理由は[全体設計](./architecture.md#採用しなかったもの)に書いた。
+配信にはnginxを使う。Traefikは[後から足すもの](./architecture.md#後から足すもの)、OpenRestyは[採用しなかったもの](./architecture.md#採用しなかったもの)に書いた。
 
 ## コンテナイメージ
 
-PiではビルドせずGitHub Actionsで作る。blogリポジトリに次の2ファイルを足す。
+GitHub Actionsで作る。正はblogリポジトリ側で、[PR #153](https://github.com/ktsu2i/blog/pull/153) で追加する。要点は次のとおり。
 
 `Dockerfile`:
 
@@ -37,7 +37,7 @@ COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
 COPY dist/ /usr/share/nginx/html/
 ```
 
-実際に使うときは、ベースイメージをdigestで固定する。
+blogリポジトリでは、ベースイメージをdigestで固定している。
 
 `deploy/nginx.conf`:
 
@@ -96,11 +96,11 @@ server {
 3. `ghcr.io/ktsu2i/blog:<コミットSHA>` としてGHCRに送る。`latest` は使わない。
 4. GHCRのパッケージを公開にする。blogリポジトリは公開なので、中身を隠す必要はない。非公開のままなら `imagePullSecrets` が要る。
 
-新しい版を出すときは、homelab側のイメージタグを更新する。フェーズ1では手で書き換え、フェーズ2ではCIからhomelabにPRを出すようにする。
+新しい版を出すときは、homelab側のイメージタグを手で書き換えて適用する。
 
 ## マニフェスト
 
-以下はフェーズ1の形。`<...>` は置き換える。
+`<...>` は置き換える。
 
 ### blog
 
@@ -256,7 +256,7 @@ spec:
         - { protocol: TCP, port: 443 }
 ```
 
-cloudflaredのメモリ値は仮置きなので、Piで測って直す。
+cloudflaredのメモリ値は仮置きなので、`kubectl top pod` で測って直す。
 
 トークンはGitに入れず、手で登録する。`tunnel-token.txt` は末尾に改行を入れずに作り、登録したら消す。
 
@@ -264,11 +264,11 @@ cloudflaredのメモリ値は仮置きなので、Piで測って直す。
 kubectl -n cloudflared create secret generic tunnel-token --from-file=token=./tunnel-token.txt
 ```
 
-フェーズ2では両方のDeploymentを `replicas: 2` にし、`topologySpreadConstraints` で2つのノードに分ける。
+ノードが1台の間は `replicas: 1` のままにする。2台目を足したら `replicas: 2` にし、別々のノードに分ける。
 
-## フェーズ1: ステージングで動かす
+## ステージングで動かす
 
-1. Piに [k3sの設定](./architecture.md#フェーズ1pi) を置き、版を固定してk3sを入れる。
+1. ミニPCに [k3sの設定](./architecture.md#k3sの設定) を置き、版を固定してk3sを入れる。
 2. CloudflareでTunnelを作り、トークンをSecretに登録する。
 3. マニフェストを適用する。
 4. Tunnelに `blog-staging.ktsu2i.dev` を追加し、転送先を `http://blog.blog.svc.cluster.local:80` にする。
@@ -277,17 +277,14 @@ kubectl -n cloudflared create secret generic tunnel-token --from-file=token=./tu
 
 この間も、本番はWorkersのまま変えない。
 
-### Piで動かし続けられるかの合格基準
+### 本番に切り替える条件
 
-7日間動かして判定する。数値は公式の基準ではなく、この設計で決めた目安である。
+数日動かし、次をすべて満たしたら切り替える。
 
-- `free -m` の `available` が、通常時に150MB以上ある。
-- `journalctl -k` にOOM killが1件もない。
+- 主要なページ、RSS、404ページが正しく表示される。
 - k3sとPodが意図せず再起動していない。
-- ノードが `NotReady` になっていない。
-- イメージの更新と、Piの再起動の後に、自動で復帰する。
-
-**一つでも満たさなければ、Piをserverとして使うのはやめる。** 調整に時間をかけず、ミニPCに進む。満たした場合もメモリは公式の最小要件を下回るため、本番はミニPCを待つことを勧める。
+- ミニPCを再起動した後、手を加えなくてもblogが復帰する。
+- イメージの更新を一度試し、新しい版に入れ替わった。
 
 ## 本番の切り替え
 
