@@ -8,9 +8,10 @@
 - agent（ワーカー）の最小要件は512MBなので、**ミニPCを足した後もワーカーとして使える。**
 - 進め方は次のとおり。
   1. まずPi 1台で検証環境を作り、ステージング用のURLでblogを動かす。
-  2. RAM 16GBのミニPCを1台買い、そちらをserverにする。Piはagentに回す。
+  2. ミニPC（HP EliteDesk 800 G6 DM、RAM 16GB）を1台買い、そちらをserverにする。Piはagentに回す。
   3. 本番の `ktsu2i.dev` は、原則としてミニPCを入れてから切り替える。
 - 公開にはCloudflare Tunnelを使う。ルーターのポートは開けない。
+- ローカルLLMはミニPCに載せない。当面は手元のMacで試し、必要になったら専用機を足す。
 
 blogの構成と移行手順は [blog.md](./blog.md) に分けた。
 
@@ -41,11 +42,44 @@ blog自体は軽い。ビルド済みの `dist` は2.8MBで、手元のMacのDoc
 
 | 優先度 | 物 | 目安 | 理由 |
 | --- | --- | --- | --- |
-| 高 | ミニPC 1台 | x86_64・4コア以上、RAM 16GB、SSD 256GB以上、有線LAN | server兼メインのノード。スマートホームもここに載せる |
+| 高 | ミニPC 1台 | HP EliteDesk 800 G6 DM（下記） | server兼メインのノード。スマートホームもここに載せる |
 | 中 | Pi用のUSB SSD | 小容量で可 | microSDの書き込み負荷を避ける。3 B+はUSBから起動できる |
 | 低 | ミニPC 2台 | 1台目と同等 | serverを3台にして、1台の故障に耐える構成にする場合のみ |
 
 いま買うなら、PiのSSDよりミニPCを優先する。
+
+### ミニPCの選定
+
+**HP EliteDesk 800 G6 DMの中古を買う（2026-12-24時点で購入予定）。**
+
+| 項目 | 必須条件 | 購入予定の品 |
+| --- | --- | --- |
+| CPU | Intel第8世代以降のCore i3/i5、N100/N150、またはRyzen 3000番台以降 | Core i3-10100T（4コア8スレッド） |
+| RAM | 16GB | 16GB |
+| ストレージ | SSD 256GB以上 | SSD 256GB |
+| 有線LAN | 1GbE | あり |
+| 状態 | 動作確認済み、保証か返品対応あり、ACアダプター付き | 3年保証、状態ランク「標準」。ACアダプターは注文前に確認 |
+| 価格 | 4万円前後 | 37,400円 |
+
+選んだ理由は次のとおり。
+
+- 比べた品のうち、16GB・保証付き・在庫ありの条件で最も安かった。
+- SSD用のM.2スロットが2つあり、後からデータ用のSSDを足せる。
+- 待機電力は、同じ機種のi5モデルで約11〜12Wという計測例がある。
+
+比較した候補:
+
+| 候補 | 見送った理由 |
+| --- | --- |
+| Raspberry Pi 5 | 8GB版でも36,300円で、SSDや電源が別に要る |
+| Dell OptiPlex 3080 Micro（16GB、38,500円） | 性能は十分だが、少し高く、M.2スロットが1つ |
+| Dell OptiPlex 3070 Micro | 見つけた保証付きの品（31,980〜34,800円）は在庫切れ |
+| Lenovo ThinkCentre M720q | 安い例はあるが、保証付きの国内在庫を見つけられなかった |
+| GMKtec NucBox G3 Plus（新品、N150） | 省電力だが、72,800円に値上がりしている |
+
+価格は2026年12月に調べたもの。メモリの高騰で変わりやすい。
+
+届いたら、OSを入れ替える前にWindowsのまま、RAMとSSDの容量、有線LAN、動作の安定を確認する。OSの入れ替えが保証に影響しないかも、店の条件を見ておく。
 
 ## 構成の変化
 
@@ -90,19 +124,38 @@ Piのserverは移行せず、ミニPCに新しいクラスタを作ってマニ�
 
 ミニPCにHome Assistantなどを載せる。詳細は後述。
 
+### 将来: ローカルLLM
+
+LLM用の機械は別に用意し、ミニPCの役割は変えない。詳細は後述。
+
 ## 技術選定
 
 | 領域 | 採用 | 理由 |
 | --- | --- | --- |
-| OS | Pi: Raspberry Pi OS Lite 64bit、ミニPC: Debian | どちらもDebian系で、運用をそろえられる |
+| OS | Pi: Raspberry Pi OS Lite 64bit、ミニPC: Debian安定版（デスクトップなし） | どちらもDebian系で手順をそろえられる。変化が少なく、放置に強い |
 | Kubernetes | k3s（stableチャネル、版は固定） | 軽く、arm64とx86_64を混在できる。執筆時点のstableは v1.37.4+k3s1 |
 | データストア | フェーズ1: SQLite、フェーズ2以降: 組み込みetcd | etcdは書き込みが多く、microSDに向かない。ミニPCでetcdにしておけば、後からserverを増やせる |
 | 外部公開 | Cloudflare Tunnel | ポート開放も固定IPも不要。`ktsu2i.dev` は既にCloudflareにある |
-| Ingress | フェーズ2まで使わない | 公開するのはblogだけなので、cloudflaredからServiceへ直接つなぐ |
+| blogの配信 | nginx | 静的ファイルを配るだけなので十分。今の本番とほぼ同じ応答になることも確認済み |
+| Ingress | フェーズ2まで使わない | 公開するのはblogだけなので、cloudflaredからServiceへ直接つなぐ。アプリが2つ以上になったらTraefikを検討する |
 | マニフェスト | Kustomize | `kubectl` だけで適用できる |
 | デプロイ | フェーズ1: 手動の `kubectl apply -k`、フェーズ2: Flux | Piの少ないメモリに常駐物を増やさない |
 | シークレット | フェーズ1: 手動作成、フェーズ2: SOPS + age | 平文のシークレットはGitに入れない |
 | ストレージ | フェーズ2まで永続ボリュームなし、フェーズ3: local-path | Longhornのような分散ストレージは、ミニPCが3台そろってから検討する |
+
+### 採用しなかったもの
+
+| 候補 | 理由 | 見直すとき |
+| --- | --- | --- |
+| Arch Linux | 常に更新が必要で、アプリをコンテナで動かすこの用途では最新である利点が小さい | 2台目や仮想マシンで試す |
+| Talos Linux | SSHがなくk3sも使わないので、設計が変わる | Kubernetesの運用に慣れた後 |
+| Proxmox | 最初の1台には構成が複雑になる | Home Assistant OSを同居させたいとき |
+| Traefik | ファイルを配るnginxの代わりにはならない。振り分け先もまだ1つ | アプリが2つ以上になったとき |
+| OpenResty | Luaで処理を挟む必要がない | リクエストごとの処理を書きたいとき |
+
+OSは後から入れ替えられる。blogだけの間はデータを持たないので、入れ直してGitの設定を適用し、Secretを登録し直せばよい。
+
+そのために、設定は必ずGitに残し、Secretの元の値はパスワードマネージャーなどに控える。
 
 ## k3sの設定
 
@@ -199,6 +252,20 @@ Dockerfileとイメージのビルドはblogリポジトリに置き、homelab�
 - Home Assistantはblog用のTunnelで公開しない。外からはVPN経由で使う。
 - 照明や鍵は、クラスタが止まっても手で操作できる製品を選ぶ。
 
+## ローカルLLMへの備え
+
+- **LLMのためにミニPCのRAMを増やさない。** LLMの速さは主にメモリの帯域で決まり、安いミニPCでは容量を増やしても遅い。
+- 常時動かすblogや家電の操作を、LLMの負荷や故障から切り離す。
+- ミニPCを何台も並べても、1つのLLMはほとんど速くならない。
+
+| 段階 | 構成 |
+| --- | --- |
+| 1. 試す | 手元のMac（M4 Pro、24GB）でOllamaかLM Studioを動かす |
+| 2. つなぐ | k3sにOpen WebUIなどの画面を置き、LAN内のMacのLLMにつなぐ |
+| 3. 専用機 | GPU付きのデスクトップを1台足し、k3sのGPUノードにする |
+
+段階2で接続先のURLを設定として分けておけば、段階3では主にURLの変更だけで移れる。GPUは値動きが激しいので、必要になってから選ぶ。
+
 ## ロードマップ
 
 | フェーズ | やること | 完了条件 |
@@ -208,12 +275,15 @@ Dockerfileとイメージのビルドはblogリポジトリに置き、homelab�
 | 2 | ミニPCをserver、Piをagentにし、Fluxを入れて本番を切り替える | `ktsu2i.dev` が自宅から配信され、切り戻しも試した |
 | 3 | スマートホームを始める | 設定のバックアップから復元できた |
 | 4 | 必要ならミニPCを3台にする | serverを1台止めても動き続ける |
+| 任意 | ローカルLLMを試す（Macだけなら、いつでも始められる） | k3s上の画面からLLMを使える |
 
 ## 参考資料
 
 - [K3s: Requirements](https://docs.k3s.io/installation/requirements)
 - [K3s: Resource Profiling](https://docs.k3s.io/reference/resource-profiling)
 - [K3s: Packaged Components](https://docs.k3s.io/installation/packaged-components)
+- [HP EliteDesk 800 G6 Miniのレビュー（ServeTheHome）](https://www.servethehome.com/hp-elitedesk-800-g6-mini-35w-1l-pc-review/)
+- [中古ミニPC 6機種の比較](https://kaumae-kurabe.com/chuko-mini-pc/)
 - [Raspberry Pi 3 Model B+](https://www.raspberrypi.com/products/raspberry-pi-3-model-b-plus/)
 - [Pi 3でのk3sサーバーの動作報告](https://gist.github.com/janeczku/4b2f4684b092635a325f51eb8d7a6f4f)（個人による古い報告を含む）
 - [Cloudflare Tunnel: Kubernetes](https://developers.cloudflare.com/tunnel/deployment-guides/kubernetes/)

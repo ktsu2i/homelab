@@ -23,6 +23,8 @@ flowchart LR
 
 HTTPSはCloudflareが受け持つ。クラスタ側での証明書の管理は要らない。
 
+配信にはnginxを使う。TraefikやOpenRestyを使わない理由は[全体設計](./architecture.md#採用しなかったもの)に書いた。
+
 ## コンテナイメージ
 
 PiではビルドせずGitHub Actionsで作る。blogリポジトリに次の2ファイルを足す。
