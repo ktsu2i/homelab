@@ -150,6 +150,7 @@ Pi 3 B+はRAMが1GBで、k3s serverの最小要件（2GB）に届かない。age
 | --- | --- |
 | Arch Linux | 常に更新が必要で、アプリをコンテナで動かすこの用途では利点が小さい |
 | Talos Linux | SSHがなくk3sも使わない。Kubernetesに慣れてから検討する |
+| NixOS | 設定をGitで管理できる点は方針に合うが、1台では利点が小さく、Kubernetesと同時に学ぶ負担が大きい。台数が増えるか、Nixを学びたくなったら再検討する |
 | Proxmox | 最初の1台には構成が複雑になる |
 | OpenResty | Luaで処理を挟む必要がない |
 
