@@ -8,6 +8,8 @@
 
 - 公開にはCloudflare Tunnelを使う。ルーターのポートは開けない。
 - 設定はすべてこのリポジトリに残し、いつでも作り直せるようにする。
+- blogは `main` にマージした後、stagingで確認してから本番に出す。
+- Cloudflare Workersでの配信は、本番の切り替えが安定したらやめる。
 - 手持ちのRaspberry Pi 3 B+は、当面使わない。
 
 blogの配信設定と移行手順は [blog.md](./blog.md) に分けた。
@@ -19,12 +21,13 @@ flowchart LR
   U[閲覧者] --> CF[Cloudflare]
   CF <-->|Tunnel| T
   subgraph M[ミニPC / Debian / k3s]
-    T[cloudflared] --> B[blog / nginx]
+    T[cloudflared] --> P[blog 本番 / ktsu2i.dev]
+    T --> S[blog staging / staging.ktsu2i.dev]
   end
   G[GHCR] -->|イメージ取得| M
 ```
 
-クラスタで動かすアプリは、blogとcloudflaredの2つだけにする。
+クラスタで動かすアプリは、blogとcloudflaredの2つだけにする。blogは本番用とstaging用を、名前空間を分けて動かす。stagingはCloudflare Accessで自分だけに見せる。
 
 ## ハードウェア
 
@@ -81,8 +84,11 @@ secrets-encryption: true
 homelab/
 ├── docs/
 ├── apps/
-│   ├── blog/          # Namespace、Deployment、Service、NetworkPolicy
-│   └── cloudflared/   # Namespace、Deployment、NetworkPolicy
+│   ├── blog/
+│   │   ├── base/        # 共通のDeployment、Service、NetworkPolicy
+│   │   ├── staging/     # stagingの名前空間とイメージのタグ
+│   │   └── production/  # 本番の名前空間とイメージのタグ
+│   └── cloudflared/     # Namespace、Deployment、NetworkPolicy
 └── nodes/             # k3sのconfig.yamlとセットアップ手順
 ```
 
@@ -93,7 +99,7 @@ Dockerfileとイメージのビルドはblogリポジトリに置く。
 ミニPC、家の回線、電源のどれかが止まれば、blogも止まる。1台構成なので、これは受け入れる。
 
 - 停電の後に自動で起動するよう、BIOSの電源復帰の設定を有効にする。
-- Workersは消さずに残し、長く止まるときの切り戻し先にする。
+- 本番の切り替えから約1か月は、Workersを切り戻し先として残す。その後は廃止し、停止中は復旧を待つ。
 - blogはデータを持たない。壊れたら、OSとk3sを入れ直してGitの設定を適用し、Tunnelのトークンを登録し直す。
 - トークンはパスワードマネージャーにも控える。
 
@@ -103,8 +109,9 @@ Dockerfileとイメージのビルドはblogリポジトリに置く。
 | --- | --- | --- |
 | 1. 受け取り確認 | OSを入れ替える前に、WindowsのままRAM、SSD、有線LAN、動作の安定を見る。保証の条件も確認する | 不具合がない |
 | 2. 土台 | Debianとk3sを入れ、IPアドレスを固定する | Macから `kubectl get nodes` で `Ready` と出る |
-| 3. ステージング | blogとcloudflaredを動かす | ステージングURLで表示できる |
+| 3. ステージング | blogとcloudflaredを動かす | `staging.ktsu2i.dev` で表示できる |
 | 4. 本番切り替え | `ktsu2i.dev` をTunnelに向ける | 自宅から配信され、切り戻し手順も確認した |
+| 5. Workersの廃止 | 約1か月安定したら、Workerと関連する設定を消す | Workersなしで運用できている |
 
 ## 後から足すもの
 
@@ -113,7 +120,7 @@ Dockerfileとイメージのビルドはblogリポジトリに置く。
 | きっかけ | 足すもの |
 | --- | --- |
 | 公開するアプリが2つ以上になった | Traefik（アクセスの振り分け） |
-| 手動デプロイが面倒になった | Flux（Gitの内容を自動で反映） |
+| 手動の流れが一通り動いた | Flux（stagingへの自動反映と、Gitの内容の自動適用） |
 | シークレットが増えた | SOPS + age（暗号化してGitに置く） |
 | 消えて困るデータを持った | クラスタの外へのバックアップと、復元の確認 |
 | 2台目のノードが欲しくなった | Raspberry Pi 3 B+をagentとして追加、またはミニPCを追加 |

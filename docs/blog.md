@@ -18,7 +18,8 @@ flowchart LR
   G[blogリポジトリ] -->|GitHub Actions| R[GHCR]
   H[homelabリポジトリ] -->|kubectl| K[k3s]
   R -->|イメージ取得| K
-  V[閲覧者] --> C[Cloudflare] <-->|Tunnel| D[cloudflared] --> N[nginx]
+  V[閲覧者] --> C[Cloudflare] <-->|Tunnel| D[cloudflared] --> S[staging / nginx]
+  D --> P[本番 / nginx]
 ```
 
 HTTPSはCloudflareが受け持つ。クラスタ側での証明書の管理は要らない。
@@ -96,7 +97,39 @@ server {
 3. `ghcr.io/ktsu2i/blog:<コミットSHA>` としてGHCRに送る。`latest` は使わない。
 4. GHCRのパッケージを公開にする。blogリポジトリは公開なので、中身を隠す必要はない。非公開のままなら `imagePullSecrets` が要る。
 
-新しい版を出すときは、homelab側のイメージタグを手で書き換えて適用する。
+## リリースの流れ
+
+**`main` にマージ → stagingで確認 → 本番に出す。** stagingで確認したイメージを、作り直さずにそのまま本番に出す。
+
+```mermaid
+flowchart LR
+  PR[blogのPR] -->|マージ| I[イメージ作成]
+  I --> S[staging.ktsu2i.dev]
+  S -->|確認してhomelabにPR| P[ktsu2i.dev]
+```
+
+1. blogのPRは、手元の `pnpm dev` とCIで確認してマージする。
+2. GitHub Actionsがイメージを作り、GHCRに送る。
+3. homelabの `apps/blog/staging` のタグを新しいコミットSHAに書き換え、`kubectl apply -k apps/blog/staging` で反映する。
+4. `staging.ktsu2i.dev` で確認する。
+5. homelabに、`apps/blog/production` のタグをstagingと同じ値にするPRを作る。
+6. マージし、手元の `main` を更新してから `kubectl apply -k apps/blog/production` で反映する。
+
+前の版に戻すときは、5のPRをRevertして6を行う。
+
+`main` に未確認の変更を溜めると、急ぎの修正だけを先に出しにくくなる。マージしたら早めに確認して本番に出す。
+
+### 後で自動化すること
+
+手動の流れが一通り動いたら、Fluxを入れる。
+
+- **staging:** Fluxが新しいイメージを見つけ、homelabのタグを書き換えて反映する。
+- **本番:** タグの変更は今までどおりPRで行い、マージ後の反映だけを自動にする。
+- イメージのタグに、順番が分かる番号を足す。コミットSHAだけでは、Fluxがどれが最新か判断できない。
+
+GitHub Actionsから自宅へ直接デプロイはしない。Kubernetes APIを外部に開けることになるため。
+
+PRごとのプレビュー環境は作らない。必要になったら検討する。
 
 ## マニフェスト
 
@@ -104,17 +137,47 @@ server {
 
 ### blog
 
+stagingと本番は、名前空間とイメージのタグだけが違う。共通部分を `base` に置く。
+
+`apps/blog/base/kustomization.yaml`:
+
+```yaml
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - blog.yaml
+```
+
+`apps/blog/staging/kustomization.yaml`（本番は `production` に置き、`blog-staging` を `blog-production` にする）:
+
+```yaml
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: blog-staging
+resources:
+  - namespace.yaml
+  - ../base
+images:
+  - name: ghcr.io/ktsu2i/blog
+    newTag: <commit-sha>
+```
+
+`apps/blog/staging/namespace.yaml`:
+
 ```yaml
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: blog
----
+  name: blog-staging
+```
+
+`apps/blog/base/blog.yaml`:
+
+```yaml
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: blog
-  namespace: blog
 spec:
   replicas: 1
   selector:
@@ -130,7 +193,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: nginx
-          image: ghcr.io/ktsu2i/blog:<commit-sha>
+          image: ghcr.io/ktsu2i/blog
           ports:
             - { name: http, containerPort: 8080 }
           securityContext:
@@ -155,7 +218,6 @@ apiVersion: v1
 kind: Service
 metadata:
   name: blog
-  namespace: blog
 spec:
   selector: { app: blog }
   ports:
@@ -165,7 +227,6 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: blog
-  namespace: blog
 spec:
   podSelector: {}
   policyTypes: [Ingress, Egress]
@@ -243,7 +304,10 @@ spec:
         - { protocol: TCP, port: 53 }
     - to:
         - namespaceSelector:
-            matchLabels: { kubernetes.io/metadata.name: blog }
+            matchExpressions:
+              - key: kubernetes.io/metadata.name
+                operator: In
+                values: [blog-staging, blog-production]
       ports:
         - { protocol: TCP, port: 8080 }
     - to:
@@ -270,8 +334,8 @@ kubectl -n cloudflared create secret generic tunnel-token --from-file=token=./tu
 
 1. ミニPCに [k3sの設定](./architecture.md#k3sの設定) を置き、版を固定してk3sを入れる。
 2. CloudflareでTunnelを作り、トークンをSecretに登録する。
-3. マニフェストを適用する。
-4. Tunnelに `blog-staging.ktsu2i.dev` を追加し、転送先を `http://blog.blog.svc.cluster.local:80` にする。
+3. cloudflaredとstagingのblogを適用する。本番用はまだ適用しない。
+4. Tunnelに `staging.ktsu2i.dev` を追加し、転送先を `http://blog.blog-staging.svc.cluster.local:80` にする。
 5. Cloudflare Accessでステージングを自分だけに制限する。検索エンジンへの重複登録も防げる。
 6. 日英のページ、RSS、OG画像、404ページを確認する。
 
@@ -290,12 +354,13 @@ kubectl -n cloudflared create secret generic tunnel-token --from-file=token=./tu
 
 `ktsu2i.dev` は今、Workerのカスタムドメインになっている。これを外してからTunnelに向ける。**入れ替えの間、短い停止が起こりうる。**
 
-1. `ktsu2i.dev` のDNSレコードとWorkerのドメイン設定を記録する。
-2. Workerを `workers.dev` のURLでも見られるようにする。切り戻し先の確認に使う。
-3. blogリポジトリの `cloudflare.config.ts` から `domains` を消し、デプロイする。残しておくと、次の自動デプロイで `ktsu2i.dev` がWorkerに戻るおそれがある。
-4. ダッシュボードで、Workerのカスタムドメインが外れたことを確認する。残っていれば外す。
-5. すぐにTunnelへ `ktsu2i.dev` を追加する。転送先はステージングと同じ。
-6. 主要なページと `https://ktsu2i.dev/feed.xml` を確認する。
+1. `apps/blog/production` を、stagingで確認したタグで適用する。Podが `Ready` になったことを確かめる。
+2. `ktsu2i.dev` のDNSレコードとWorkerのドメイン設定を記録する。
+3. Workerを `workers.dev` のURLでも見られるようにする。切り戻し先の確認に使う。
+4. blogリポジトリの `cloudflare.config.ts` から `domains` を消し、デプロイする。残しておくと、次の自動デプロイで `ktsu2i.dev` がWorkerに戻るおそれがある。
+5. ダッシュボードで、Workerのカスタムドメインが外れたことを確認する。残っていれば外す。
+6. すぐにTunnelへ `ktsu2i.dev` を追加し、転送先を `http://blog.blog-production.svc.cluster.local:80` にする。
+7. 主要なページと `https://ktsu2i.dev/feed.xml` を確認する。
 
 ### 切り戻し
 
@@ -303,7 +368,16 @@ kubectl -n cloudflared create secret generic tunnel-token --from-file=token=./tu
 2. Workerに `ktsu2i.dev` をカスタムドメインとして付け直す。
 3. `cloudflare.config.ts` の `domains` も元に戻す。
 
-Workerは消さずに残す。Workers Buildsも動かし続ければ、切り戻し先が最新の記事に保たれる。
+切り替えから約1か月は、Workerを切り戻し先として残す。その間もWorkers Buildsを動かし続ければ、中身が最新の記事に保たれる。
+
+### Workersの廃止
+
+約1か月安定して動いたら、次を片付ける。
+
+1. Workers Buildsの連携を外し、Workerを削除する。
+2. blogリポジトリから `cloudflare.config.ts`、`cf` の依存、`deploy` スクリプト、`public/.assetsignore` を消し、`AGENTS.md` などの説明を直す。
+
+廃止した後は切り戻し先がなくなり、自宅の障害が直るまでblogは止まる。DNS、Tunnel、Accessは引き続きCloudflareを使う。
 
 ## 運用上の注意
 
