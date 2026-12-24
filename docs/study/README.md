@@ -1,0 +1,82 @@
+# Kubernetesを1から学ぶ
+
+最終更新: 2026-12-25
+
+Kubernetesを知らない状態から始めて、**このリポジトリのマニフェストを自分で読み、直し、壊れたら調べられる**ようになるための教材。
+
+## 進め方
+
+- 上から順に進める。前の単元で作ったものを、次の単元でも使う。
+- 練習はすべてMacの中で行う。ミニPCも本番のblogも要らない。何度壊してもよい。
+- マニフェストはコピーせず、最初の数回は手で打つ。打ち間違いのエラーを読むのも練習になる。
+- コマンドを打つ前に、何が起こるかを予想する。外れたところが、まだ分かっていないところ。
+- 「壊してみる」は飛ばさない。運用で必要になるのは、動かないときに調べる力のほう。
+- 最後の確認問題に、何も見ずに答えられたら次へ進む。
+
+## 単元
+
+| # | 単元 | できるようになること | homelabでの出番 |
+| --- | --- | --- | --- |
+| 1 | [コンテナ](1_container.md) | イメージを作って動かす | blogのDockerfile |
+| 2 | [クラスタとkubectl](2_cluster.md) | 練習用クラスタを作り、中を覗く | k3s、ミニPC |
+| 3 | [PodとDeployment](3_deployment.md) | アプリを動かし、更新し、戻す | blogのリリース |
+| 4 | [ServiceとDNS](4_service.md) | Podに安定した宛先でつなぐ | cloudflared → blog |
+| 5 | [ConfigMapとSecret](5_config.md) | 設定と秘密の値を外から渡す | Tunnelのトークン |
+| 6 | [ヘルスチェックとデバッグ](6_debug.md) | 動かない原因を順に絞り込む | 障害対応 |
+| 7 | [セキュリティ](7_security.md) | 権限と通信を必要な分だけに絞る | NetworkPolicy |
+| 8 | [ストレージ](8_storage.md) | Podが消えてもデータを残す | 将来のVaultwarden |
+| 9 | [homelabを読み解く](9_homelab.md) | このリポジトリを読み、変更を反映する | 全部 |
+
+[セットアップ手順](../guide/setup.md)は、4まで終えると大半の意味が分かる。5と6まで終えてから始めると、つまずいたときに自分で調べやすい。
+
+## 全体像
+
+今は分からなくてよい。単元を終えるたびに戻ってくると、分かる場所が増えていく。
+
+```mermaid
+flowchart TB
+  Y[マニフェスト / YAML] -->|kubectl apply| A[APIサーバー]
+  A --> D[Deployment]
+  D -->|作って数を保つ| P1[Pod]
+  D --> P2[Pod]
+  S[Service] -->|ラベルで見つけて届ける| P1
+  S --> P2
+  C[ConfigMap / Secret] -.->|設定を渡す| P1
+  V[PVC] -.->|データを残す| P1
+  N[NetworkPolicy] -.->|通信を絞る| P1
+```
+
+## 教材の環境
+
+2026-12-25に、次の版で演習を確認した。k3sは本番と同じ版に揃えてある。
+
+| ツール | 版 |
+| --- | --- |
+| k3s（練習用クラスタ） | v1.37.4+k3s1 |
+| k3d | v5.9.0 |
+| kubectl | v1.38.0 |
+
+## 調べ方
+
+迷ったら公式ドキュメントに戻る。ブログは手順をなぞるより、考え方をつかむために読む。古い記事の `apiVersion` や版は、そのまま写さない。
+
+### 公式の資料
+
+| 資料 | 使いどころ |
+| --- | --- |
+| [Kubernetes Basics](https://kubernetes.io/docs/tutorials/kubernetes-basics/) | 公式の入門。作成、デプロイ、公開、スケール、更新の6段階。2〜4の復習になる |
+| [Kubernetesの概念](https://kubernetes.io/ja/docs/concepts/) | 用語の意味を確かめる。日本語版は更新が遅れることがあるので、食い違ったら英語版を見る |
+| [K3sのドキュメント](https://docs.k3s.io/) | k3sに固有のこと |
+| [kubectl Quick Reference](https://kubernetes.io/docs/reference/kubectl/quick-reference/) | コマンドを思い出す |
+| `kubectl explain` | ターミナルで項目の意味を引く（2で使う） |
+
+### 記事
+
+| 資料 | 特徴 |
+| --- | --- |
+| [体験しながら理解する！Kubernetesの基本](https://zenn.dev/yokan/articles/k8s-onboarding) | 理論が少なく、まず動かす構成。3と4の別解として |
+| [Kubernetes、全部さわる（前編）](https://zenn.dev/mrmtsntr/articles/k8s-all-in-one-part1) | コンテナの仕組みから図つきで進む。1〜4をもう一段深く |
+| [A visual guide on troubleshooting Kubernetes deployments](https://learnkube.com/troubleshooting-deployments)（英語） | 原因の絞り込み方の図が優れている。Ingressの節はingress-nginxが前提で古い |
+| [CrashLoopBackOffのトラブルシューティング](https://docs.cloud.google.com/kubernetes-engine/docs/troubleshooting/crashloopbackoff-events?hl=ja) | GKE向けだが、終了コードから原因を分ける考え方はk3sでも使える |
+| [Kubernetes Network Policy Recipes](https://github.com/ahmetb/kubernetes-network-policy-recipes)（英語） | NetworkPolicyの例集。7の後に |
+| [SREとして入社する前に自宅にKubernetes環境を作ってみた](https://tech.codmon.com/entry/2026/12/18/090000) | k3s、GHCR、Cloudflare Tunnelという近い構成の実例。9の後に |

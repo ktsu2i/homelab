@@ -12,7 +12,7 @@
 - Cloudflare Workersでの配信は、本番の切り替えが安定したらやめる。
 - 手持ちのRaspberry Pi 3 B+は、当面使わない。
 
-blogの配信設定と移行手順は [blog.md](./blog.md)、ミニPCの作業手順は [setup.md](./setup.md) に分けた。
+blogの配信設定と移行手順は [blog.md](./blog.md)、ミニPCの作業手順は [setup.md](../guide/setup.md) に分けた。
 
 ## 構成
 
@@ -70,7 +70,7 @@ tls-san:
 - cloudflaredからblogへ直接つなぐので、Traefikとservicelbは使わない。
 - `tls-san` は、Macから `homelab.local` という名前でつなぐため。IPアドレスが変わっても使える。
 - 版は v1.37.4+k3s1（執筆時点のstable）に固定する。
-- 実際のファイルは [nodes/homelab/config.yaml](../nodes/homelab/config.yaml)。
+- 実際のファイルは [nodes/homelab/config.yaml](../../nodes/homelab/config.yaml)。
 
 ## ネットワークとセキュリティ
 
@@ -87,6 +87,9 @@ tls-san:
 ```text
 homelab/
 ├── docs/
+│   ├── design/      # 設計と、その理由
+│   ├── guide/       # 作業手順
+│   └── study/       # Kubernetesの教材
 ├── apps/
 │   ├── blog/
 │   │   ├── base/        # 共通のDeployment、Service、NetworkPolicy

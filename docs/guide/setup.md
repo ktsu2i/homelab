@@ -1,6 +1,6 @@
 # セットアップ手順
 
-ミニPCにDebianとk3sを入れ、`staging.ktsu2i.dev` でblogを表示するまでの手順。設計は [architecture.md](./architecture.md) と [blog.md](./blog.md) を参照。
+ミニPCにDebianとk3sを入れ、`staging.ktsu2i.dev` でblogを表示するまでの手順。設計は [architecture.md](../design/architecture.md) と [blog.md](../design/blog.md) を参照。
 
 - `<user>` は、Debianのインストール中に作るユーザー名に置き換える。
 - 「Mac」はリポジトリの直下で、「ミニPC」はSSHでつないだ先で実行する。
@@ -129,10 +129,10 @@ kubectl -n blog-staging port-forward svc/blog 8080:80
 
 ## 7. 数日動かして確かめる
 
-[本番に切り替える条件](./blog.md#本番に切り替える条件)を確認する。
+[本番に切り替える条件](../design/blog.md#本番に切り替える条件)を確認する。
 
 - 再起動: ミニPCで `sudo reboot` し、何もしなくてもstagingが戻るか見る。
-- 更新: [リリースの流れ](./blog.md#リリースの流れ)に沿って、新しい版をstagingに反映する。
+- 更新: [リリースの流れ](../design/blog.md#リリースの流れ)に沿って、新しい版をstagingに反映する。
 
 ## 8. 自宅に戻ったら
 
@@ -140,7 +140,7 @@ kubectl -n blog-staging port-forward svc/blog 8080:80
 2. 自宅で有線LANと電源につなぐ。Tunnelは自動で復帰する見込み。
 3. ルーターのDHCP予約でIPアドレスを固定する。
 4. `kubectl get nodes` とstagingの表示を確認する。
-5. 問題がなければ[本番の切り替え](./blog.md#本番の切り替え)に進む。
+5. 問題がなければ[本番の切り替え](../design/blog.md#本番の切り替え)に進む。
 
 ## 困ったとき
 

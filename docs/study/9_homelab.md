@@ -1,0 +1,188 @@
+# 9. homelabを読み解く
+
+## ゴール
+
+- Kustomizeで、stagingと本番の差を管理できる。
+- このリポジトリのマニフェストを、1行ずつ説明できる。
+- 変更を「差分を見る → 反映 → 確認 → 戻す」の流れで行える。
+
+ここからは、リポジトリの直下で作業する。
+
+```sh
+cd ~/repos/homelab
+kubectl config current-context
+```
+
+**`k3d-study` と出ることを確かめてから進む。**
+
+## Kustomize
+
+stagingと本番のマニフェストは、ほとんど同じ。丸ごとコピーすると、片方だけ直し忘れる。**Kustomize**は、共通部分（base）と違い（overlay）を分けて書く仕組みで、`kubectl` に入っている。
+
+```text
+apps/blog/
+├── base/          共通のDeployment、Service、NetworkPolicy
+├── staging/       名前空間とイメージのタグだけ
+└── production/    名前空間とイメージのタグだけ
+```
+
+合成した結果を表示する。この段階では、クラスタに何も起こらない。
+
+```sh
+kubectl kustomize apps/blog/staging
+```
+
+baseの `image: ghcr.io/ktsu2i/blog` にタグが付き、すべてに `namespace: blog-staging` が入っている。本番との差も見る。
+
+```sh
+diff <(kubectl kustomize apps/blog/staging) <(kubectl kustomize apps/blog/production)
+```
+
+名前空間の違いが見える。タグが違うときは、それも出る。
+
+配布されているアプリを入れるときは、**Helm**もよく使う。設定値を埋めてマニフェストを作る、パッケージ管理の道具。今のhomelabでは使っていない。
+
+## 読む
+
+[blog.yaml](../../apps/blog/base/blog.yaml)を開き、下の表を隠して1行ずつ説明してみる。
+
+| 部分 | 単元 |
+| --- | --- |
+| Deployment、`replicas`、`selector`、`labels` | [3](3_deployment.md) |
+| `automountServiceAccountToken`、`securityContext` | [7](7_security.md) |
+| `resources`、`readinessProbe`、`livenessProbe` | [6](6_debug.md) |
+| `volumes`、`emptyDir` | [7](7_security.md)、[8](8_storage.md) |
+| Service、`targetPort: http` | [4](4_service.md) |
+| NetworkPolicy | [7](7_security.md) |
+
+[cloudflared.yaml](../../apps/cloudflared/cloudflared.yaml)も同じように読む。Serviceがないのは、cloudflaredが外へつなぎに行く側で、クラスタの中から呼ばれることがないため。
+
+## 動かす
+
+本物のblogを、練習用クラスタで動かす。
+
+```sh
+kubectl apply -k apps/blog/staging
+kubectl -n blog-staging rollout status deployment/blog
+kubectl -n blog-staging get all,networkpolicy
+```
+
+`-k` は、Kustomizeで合成してから適用する指定。ブラウザーで見る。
+
+```sh
+kubectl -n blog-staging port-forward service/blog 8080:80
+```
+
+<http://localhost:8080> にblogが出れば成功。Ctrl+Cで止める。
+
+次に、`default` 名前空間の `client` からつないでみる。
+
+```sh
+kubectl exec client -- wget -T 3 -qO- http://blog.blog-staging/healthz
+```
+
+届かない。NetworkPolicyが、cloudflaredの名前空間以外を拒否しているため。cloudflaredのふりをすると届く。
+
+```sh
+kubectl create namespace cloudflared
+kubectl -n cloudflared run probe --image=busybox:1.37 --restart=Never --command -- sleep infinity
+kubectl -n cloudflared wait --for=condition=Ready pod/probe --timeout=60s
+sleep 5
+kubectl -n cloudflared exec probe -- wget -T 3 -S -O /dev/null http://blog.blog-staging/
+```
+
+`200 OK` が見える。
+
+cloudflared自体は、練習用クラスタでは動かさない。本物のトークンで動かすと、本番のTunnelにつながってしまう。
+
+## 変更の流れ
+
+### ずれを見つける
+
+誰かが、手で数を変えたとする。
+
+```sh
+kubectl -n blog-staging scale deployment/blog --replicas=3
+kubectl diff -k apps/blog/staging
+```
+
+`diff` は、実物とファイルの差を見せる。`-` が今の状態、`+` が適用した後。**本番に適用する前は、必ず `diff` を見る。**
+
+```sh
+kubectl apply -k apps/blog/staging
+kubectl -n blog-staging get deployment blog
+```
+
+ファイルの内容に戻った。Gitにあるものを正とすれば、手で変えたものはいつでも戻せる。
+
+### リリースと切り戻し
+
+```mermaid
+flowchart LR
+  A[タグを書き換える] --> B[kubectl diff] --> C[kubectl apply] --> D[rollout status] --> E[画面で確認]
+  E -->|だめだった| F[GitでRevert] --> B
+```
+
+手順の詳細は[リリースの流れ](../design/blog.md#リリースの流れ)にある。
+
+### GitOps
+
+この「Gitと実物を見比べて、差を埋める」作業は、2で学んだ調整ループと同じ形をしている。それを自動にするのが**GitOps**で、**Flux**や**Argo CD**が代表的な道具。
+
+homelabでは、手動の流れが一通り動いてからFluxを入れる。先に手でやっておくと、Fluxが何を代わりにやっているのかが分かり、止まったときも自分で直せる。
+
+## 練習用クラスタと本番の違い
+
+| | 練習用（k3d） | 本番（ミニPC） |
+| --- | --- | --- |
+| ノード | Dockerコンテナ2つ | Debianのマシン1台 |
+| CPU | arm64 | amd64 |
+| イメージ | `k3d image import` でも渡せる | GHCRから取得する |
+| 接続情報 | `~/.kube/config` | `~/.kube/homelab.yaml` |
+| 外部公開 | なし | Cloudflare Tunnel |
+| 壊したら | 作り直す | [セットアップ手順](../guide/setup.md)に沿って作り直す |
+
+## 卒業試験
+
+何も見ずにできたら、本番を始めてよい。
+
+1. 練習用クラスタを消し、作り直して、blogを表示する。
+2. stagingのタグを存在しない値に変えて適用し、原因をコマンドで示してから戻す。
+3. 次の流れを、登場するものの名前を挙げて説明する: 閲覧者が `ktsu2i.dev` を開いてから、nginxが応答するまで。
+
+2で書き換えたファイルは、`git restore apps/blog/staging` で戻す。
+
+<details>
+<summary>3の答え</summary>
+
+閲覧者のブラウザーはCloudflareにつながり、HTTPSはそこで終わる。Cloudflareは、ミニPCのcloudflared Podが内側から張ったTunnelに通信を流す。cloudflaredは `blog.blog-production.svc.cluster.local` をCoreDNSで引き、Service `blog` の80番につなぐ。Serviceは、ラベル `app: blog` を持ち、readinessに成功しているPodの8080番へ届ける。NetworkPolicyは、送り元がcloudflaredの名前空間なので許可する。nginxが応答を返す。
+
+</details>
+
+片付ける。
+
+```sh
+kubectl delete namespace cloudflared
+kubectl delete -k apps/blog/staging
+k3d cluster delete study
+```
+
+## この先
+
+必要になってから学べばよい。順番は、[後から足すもの](../design/architecture.md#後から足すもの)のきっかけに合わせる。
+
+| きっかけ | 学ぶこと |
+| --- | --- |
+| 本番が動いた | [Flux: Get Started](https://fluxcd.io/flux/get-started/) |
+| Secretが増えた | [Flux: SOPS](https://fluxcd.io/flux/guides/mozilla-sops/) |
+| 公開するアプリが増えた | [Gateway API](https://kubernetes.io/docs/concepts/services-networking/gateway/)、[K3s: Networking Services](https://docs.k3s.io/networking/networking-services) |
+| 使用量の推移を見たい | Prometheus、Grafana |
+| 版を上げる | [K3s: Upgrades](https://docs.k3s.io/upgrades) |
+| 知識を体系的に確かめたい | [KCNA、CKAなどの認定試験](https://kubernetes.io/training/) |
+
+## もっと知りたいとき
+
+- [Declarative Management Using Kustomize](https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/)
+- [自宅にKubernetes環境を作ってみた（コドモン）](https://tech.codmon.com/entry/2026/12/18/090000): 近い構成の実例
+
+前: [8. ストレージ](8_storage.md) / [目次に戻る](README.md)

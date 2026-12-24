@@ -133,8 +133,8 @@ PRごとのプレビュー環境は作らない。必要になったら検討す
 
 ## マニフェスト
 
-- **blog:** [apps/blog](../apps/blog)。stagingと本番は、名前空間とイメージのタグだけが違う。共通部分は `base` に置く。
-- **cloudflared:** [apps/cloudflared](../apps/cloudflared)。トークンはGitに入れず、Secretに手で登録する。
+- **blog:** [apps/blog](../../apps/blog)。stagingと本番は、名前空間とイメージのタグだけが違う。共通部分は `base` に置く。
+- **cloudflared:** [apps/cloudflared](../../apps/cloudflared)。トークンはGitに入れず、Secretに手で登録する。
 
 NetworkPolicyで通信を次のように絞っている。2026-12-24に手元のDocker上のk3s v1.37.4+k3s1で、この制限が効くことを確かめた。
 
@@ -152,7 +152,7 @@ cloudflaredのメモリ値は仮置きなので、`kubectl top pod` で測って
 
 ## ステージングで動かす
 
-手順は [setup.md](./setup.md) に分けた。`staging.ktsu2i.dev` はCloudflare Accessで自分だけに制限する。検索エンジンへの重複登録も防げる。
+手順は [setup.md](../guide/setup.md) に分けた。`staging.ktsu2i.dev` はCloudflare Accessで自分だけに制限する。検索エンジンへの重複登録も防げる。
 
 この間も、本番はWorkersのまま変えない。
 
