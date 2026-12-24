@@ -38,33 +38,34 @@ flowchart LR
 | 部品 | 役割 |
 | --- | --- |
 | APIサーバー | 唯一の窓口。`kubectl` も他の部品も、ここを通してやり取りする |
-| データストア | 望ましい状態と今の状態を保存する。標準はetcd、このhomelabのk3sはSQLite |
+| データストア | 望ましい状態と今の状態を保存する。標準はetcdで、minikubeも同じ。本番のk3sはSQLite |
 | スケジューラー | 新しいPodを、どのノードで動かすか決める |
 | コントローラー | 調整ループを回し、状態の差を埋める |
 | kubelet | 各ノードで、割り当てられたコンテナを実際に動かし、見張る |
-| コンテナランタイム | コンテナを起動する。k3sではcontainerd |
+| コンテナランタイム | コンテナを起動する。minikubeもk3sもcontainerd |
 
-### Kubernetes、k3s、k3d
+### Kubernetes、minikube、k3s
 
 - **Kubernetes**: 仕組みそのもの。
-- **k3s**: Kubernetesを軽くまとめた配布版。上の部品の多くが1つのプログラムに入っている。ミニPCで使う。
-- **k3d**: k3sをDockerコンテナの中で動かす道具。練習に使う。
+- **minikube**: 手元のPCに、学習や開発用のクラスタを作る道具。Kubernetesの公式の入門でも使われる。この教材の練習に使う。
+- **k3s**: Kubernetesを軽くまとめた配布版。上の部品の多くが1つのプログラムに入っている。本番のミニPCで使う。
 
-公式の入門ではminikubeやkindが使われる。ここでは、本番と同じk3sで練習するためにk3dを使う。基本の `kubectl` 操作は、どれでも変わらない。
+どちらも中身はKubernetesなので、`kubectl` の操作もマニフェストの書き方も同じ。minikubeでは上の部品が1つずつPodとして見えるので、仕組みを学ぶのに向いている。本番との違いは、出てきたところで補い、[9](9_homelab.md#練習用クラスタと本番の違い)にまとめる。
 
 ## 手を動かす
 
 ### 道具を入れる
 
 ```sh
-brew install k3d kubernetes-cli
+brew install minikube kubernetes-cli
+minikube version
 which kubectl
 kubectl version --client
 ```
 
-`which` が `/usr/local/bin/kubectl` を指したら、Docker Desktop付属の古い版が使われている。`kubectl` は、**クラスタの版との差が前後1つ（マイナーバージョン）まで**しかサポートされない。クラスタは1.37なので、1.36〜1.38が要る。
+`kubectl` は、**クラスタの版との差が前後1つ（マイナーバージョン）まで**しかサポートされない。クラスタは1.37なので、`Client Version` が1.36〜1.38ならよい。
 
-その場合は、`~/.zshrc` の最後に次の行を足し、ターミナルを開き直す。
+`which` が `/usr/local/bin/kubectl` を指したら、Docker Desktop付属のものが使われている。範囲から外れていたら、`~/.zshrc` の最後に次の行を足し、ターミナルを開き直す。
 
 ```zsh
 export PATH="/opt/homebrew/bin:$PATH"
@@ -72,25 +73,42 @@ export PATH="/opt/homebrew/bin:$PATH"
 
 ### クラスタを作る
 
+Docker Desktopを起動してから実行する。初回は、イメージの取得に数分かかる。
+
 ```sh
 unset KUBECONFIG
-k3d cluster create study --image rancher/k3s:v1.37.4-k3s1 --agents 1 --k3s-arg '--disable=traefik@server:*' --k3s-arg '--disable=servicelb@server:*'
+minikube start -p study --driver=docker --kubernetes-version=v1.37.0 --nodes=2 --cpus=2 --memory=2200mb --cni=calico --addons=metrics-server,storage-provisioner-rancher
 ```
 
-- `unset KUBECONFIG` は、練習用の接続情報が本番用のファイルに混ざるのを防ぐ。
-- 本番と同じく、Traefikとservicelbを外している。
-- 本番は1台だが、練習では `--agents 1` で2台にし、Podが分かれて動く様子を見る。
+| 指定 | 意味 |
+| --- | --- |
+| `-p study` | クラスタの名前（プロファイル）。以降の `minikube` コマンドにも付ける |
+| `--driver=docker` | ノードを、Dockerコンテナとして動かす |
+| `--kubernetes-version` | 本番と同じ1.37系に固定する |
+| `--nodes=2` | 本番は1台だが、練習では2台にし、Podが分かれて動く様子を見る |
+| `--cpus` `--memory` | 1台あたりの上限。2台で約4.4GBのメモリを使えるようにする |
+| `--cni=calico` | Pod同士をつなぐ部品。通信の制限（7）を確実に試せるよう、minikubeの公式ドキュメントが案内するCalicoにする |
+| `--addons` | 使用量の計測（6）と、本番と同じ方式のデータの置き場（8）を足す |
+
+`unset KUBECONFIG` は、練習用の接続情報が本番用のファイルに混ざるのを防ぐ。
 
 ```sh
+kubectl wait --for=condition=Ready nodes --all --timeout=180s
 kubectl get nodes
-docker ps --filter name=k3d-study
+minikube status -p study
+docker ps --filter name=study
 ```
 
-ノード2台の正体は、Dockerコンテナ。1で作ったイメージを、クラスタに読み込ませておく。
+`study` が頭脳を兼ねるノード、`study-m02` が手足だけのノード。どちらも正体はDockerコンテナ。`NotReady` のときは、準備が終わるまで少し待つ。
+
+ノードの中のcontainerdは、MacのDockerとイメージを共有しない。1で作ったイメージを、クラスタに読み込ませておく。
 
 ```sh
-k3d image import hello:1 hello:2 -c study
+minikube image load hello:1 hello:2 -p study
+minikube image ls -p study | grep hello
 ```
+
+2台ともに入る。同じタグのまま中身を作り直したときも、もう一度 `load` する。
 
 ### つなぎ先を確かめる
 
@@ -101,7 +119,7 @@ kubectl config current-context
 kubectl config get-contexts
 ```
 
-`k3d-study` なら練習用。**変更や削除の前に、つなぎ先を見る癖をつける。** 本番と練習を取り違える事故は、これで防げる。
+`study` なら練習用。minikubeは、`-p` に付けた名前をそのままコンテキスト名にする。**変更や削除の前に、つなぎ先を見る癖をつける。** 本番と練習を取り違える事故は、これで防げる。
 
 ### 中を覗く
 
@@ -115,11 +133,18 @@ kubectl get pods -A
 
 | 名前 | 役割 |
 | --- | --- |
+| kube-apiserver、etcd、kube-scheduler、kube-controller-manager | 上の図の「頭脳」。順にAPIサーバー、データストア、スケジューラー、コントローラー |
+| kube-proxy | 各ノードで、Serviceへの通信をPodに届ける（4） |
 | coredns | クラスタ内の名前解決（4） |
-| local-path-provisioner | データの置き場を用意する（8） |
+| calico-node、calico-kube-controllers | Pod同士の通信と、NetworkPolicy（7） |
 | metrics-server | CPUとメモリの使用量を集める（6） |
+| storage-provisioner | minikube標準のデータの置き場。この教材では使わない |
 
-`helm-install-…` があれば、初期設定をして終わる処理なので、`Completed` で正常。APIサーバーなどが見当たらないのは、k3sではPodではなくk3s本体の中で動くため。
+`ContainerCreating` や `Init:…` は準備の途中。1分ほどで、すべて `Running` になる。
+
+`local-path-storage` 名前空間の `local-path-provisioner` は、8で使うデータの置き場を用意する。
+
+本番のk3sで同じコマンドを打つと、APIサーバーなどは出てこない。Podではなく、k3s本体の中で動くため。
 
 ### 基本のコマンド
 
@@ -137,7 +162,7 @@ kubectl get pods -A
 試しに、ノードを詳しく見る。
 
 ```sh
-kubectl describe node k3d-study-agent-0
+kubectl describe node study-m02
 kubectl explain pod.spec.containers.image
 ```
 
@@ -177,14 +202,14 @@ kubectl delete -f namespace.yaml
 ノードを1台止める。
 
 ```sh
-docker stop k3d-study-agent-0
+minikube node stop study-m02 -p study
 kubectl get nodes
 ```
 
 すぐには変わらない。1分ほど待ってもう一度見ると、`NotReady` になる。kubeletからの連絡が途絶えて、初めて異常と判断するため。
 
 ```sh
-docker start k3d-study-agent-0
+minikube node start study-m02 -p study
 kubectl get nodes
 ```
 
@@ -193,11 +218,13 @@ kubectl get nodes
 ## 片付けと再開
 
 ```sh
-k3d cluster stop study
-k3d cluster start study
+minikube stop -p study
+minikube start -p study
 ```
 
-消すときは `k3d cluster delete study`。作り直したら `k3d image import` もやり直す。
+`stop` してもクラスタの中身は残り、`start` で続きから始められる。2回目からは `-p study` だけでよく、最初の指定は覚えている。`stop` の間はコンテキストが外れ、`start` で `study` に戻る。再開した直後は、Podが `Unknown` と出ることがある。1分ほど待てば `Running` に戻る。
+
+消すときは `minikube delete -p study`。作り直すときは、最初の長い `minikube start` と `minikube image load` をやり直す。
 
 **おかしくなったら、直さずに作り直してよい。** 作り直せるのは、マニフェストがファイルに残っているから。本番のhomelabも、同じ方針で設計している。
 
@@ -228,6 +255,7 @@ k3d cluster start study
 - [Controllers](https://kubernetes.io/docs/concepts/architecture/controller/)
 - [Version Skew Policy](https://kubernetes.io/releases/version-skew-policy/)
 - [K3s: Architecture](https://docs.k3s.io/architecture)
-- [k3d](https://k3d.io/stable/)
+- [minikube start](https://minikube.sigs.k8s.io/docs/start/)、[複数ノードの使い方](https://minikube.sigs.k8s.io/docs/tutorials/multi_node/)、[イメージの渡し方](https://minikube.sigs.k8s.io/docs/handbook/pushing/)
+- [minikube: Troubleshooting](https://minikube.sigs.k8s.io/docs/handbook/troubleshooting/): `minikube start` が失敗したとき
 
 前: [1. コンテナ](1_container.md) / 次: [3. PodとDeployment](3_deployment.md)

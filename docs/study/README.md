@@ -7,7 +7,7 @@ Kubernetesを知らない状態から始めて、**このリポジトリのマ�
 ## 進め方
 
 - 上から順に進める。前の単元で作ったものを、次の単元でも使う。
-- 練習はすべてMacの中で行う。ミニPCも本番のblogも要らない。何度壊してもよい。
+- 練習はすべて、Macの中に**minikube**で作るクラスタで行う。ミニPCも本番のblogも要らない。何度壊してもよい。
 - マニフェストはコピーせず、最初の数回は手で打つ。打ち間違いのエラーを読むのも練習になる。
 - コマンドを打つ前に、何が起こるかを予想する。外れたところが、まだ分かっていないところ。
 - 「壊してみる」は飛ばさない。運用で必要になるのは、動かないときに調べる力のほう。
@@ -18,7 +18,7 @@ Kubernetesを知らない状態から始めて、**このリポジトリのマ�
 | # | 単元 | できるようになること | homelabでの出番 |
 | --- | --- | --- | --- |
 | 1 | [コンテナ](1_container.md) | イメージを作って動かす | blogのDockerfile |
-| 2 | [クラスタとkubectl](2_cluster.md) | 練習用クラスタを作り、中を覗く | k3s、ミニPC |
+| 2 | [クラスタとkubectl](2_cluster.md) | minikubeで練習用クラスタを作り、中を覗く | ミニPCのk3s |
 | 3 | [PodとDeployment](3_deployment.md) | アプリを動かし、更新し、戻す | blogのリリース |
 | 4 | [ServiceとDNS](4_service.md) | Podに安定した宛先でつなぐ | cloudflared → blog |
 | 5 | [ConfigMapとSecret](5_config.md) | 設定と秘密の値を外から渡す | Tunnelのトークン |
@@ -48,12 +48,12 @@ flowchart TB
 
 ## 教材の環境
 
-2026-12-25に、次の版で演習を確認した。k3sは本番と同じ版に揃えてある。
+2026-12-25に、次の版で演習を確認した。Kubernetesは本番のk3s（v1.37.4+k3s1）と同じ1.37系に揃えてある。
 
 | ツール | 版 |
 | --- | --- |
-| k3s（練習用クラスタ） | v1.37.4+k3s1 |
-| k3d | v5.9.0 |
+| minikube | v1.39.0（dockerドライバー、containerd） |
+| Kubernetes（練習用クラスタ） | v1.37.0 |
 | kubectl | v1.38.0 |
 
 ## 調べ方
@@ -64,9 +64,10 @@ flowchart TB
 
 | 資料 | 使いどころ |
 | --- | --- |
-| [Kubernetes Basics](https://kubernetes.io/docs/tutorials/kubernetes-basics/) | 公式の入門。作成、デプロイ、公開、スケール、更新の6段階。2〜4の復習になる |
+| [Kubernetes Basics](https://kubernetes.io/docs/tutorials/kubernetes-basics/) | 公式の入門で、これもminikubeを使う。作成、デプロイ、公開、スケール、更新の6段階。2〜4の復習になる |
 | [Kubernetesの概念](https://kubernetes.io/ja/docs/concepts/) | 用語の意味を確かめる。日本語版は更新が遅れることがあるので、食い違ったら英語版を見る |
-| [K3sのドキュメント](https://docs.k3s.io/) | k3sに固有のこと |
+| [minikube Handbook](https://minikube.sigs.k8s.io/docs/handbook/) | 練習用クラスタの操作で困ったとき |
+| [K3sのドキュメント](https://docs.k3s.io/) | 本番のk3sに固有のこと |
 | [kubectl Quick Reference](https://kubernetes.io/docs/reference/kubectl/quick-reference/) | コマンドを思い出す |
 | `kubectl explain` | ターミナルで項目の意味を引く（2で使う） |
 

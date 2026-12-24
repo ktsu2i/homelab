@@ -27,7 +27,7 @@ flowchart LR
 
 普段書くのはPVCだけ。PVは、StorageClassに従って自動で作られる。
 
-k3sの標準は `local-path` で、**ノードのディスクの中のフォルダ**をそのまま使う。
+本番のk3sの標準は `local-path` で、**ノードのディスクの中のフォルダ**をそのまま使う。練習用クラスタにも、2で同じ方式を足してある（`storage-provisioner-rancher` アドオン）。minikube標準の `standard` は、複数ノードのクラスタに対応していないため。
 
 ## 手を動かす
 
@@ -35,7 +35,7 @@ k3sの標準は `local-path` で、**ノードのディスクの中のフォル�
 kubectl get storageclass
 ```
 
-`local-path (default)` が見える。`RECLAIMPOLICY` と `VOLUMEBINDINGMODE` の値を覚えておく。
+`local-path (default)` と `standard` が見える。PVCで何も指定しなければ、`(default)` の付いたほうが使われる。`local-path` の `RECLAIMPOLICY` と `VOLUMEBINDINGMODE` の値を覚えておく。
 
 ```yaml
 # pvc.yaml
@@ -199,6 +199,7 @@ kubectl delete -f cronjob.yaml
 ## もっと知りたいとき
 
 - [Persistent Volumes](https://kubernetes.io/docs/concepts/storage/persistent-volumes/)
+- [minikube: Using Local Path Provisioner](https://minikube.sigs.k8s.io/docs/tutorials/local_path_provisioner/)
 - [K3s: Volumes and Storage](https://docs.k3s.io/add-ons/storage)
 - [StatefulSets](https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/)
 - [CronJob](https://kubernetes.io/docs/concepts/workloads/controllers/cron-jobs/)

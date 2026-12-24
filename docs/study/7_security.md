@@ -146,6 +146,14 @@ kubectl auth can-i list secrets --as=system:serviceaccount:default:default
 
 ### 試す
 
+NetworkPolicyを実際に効かせるのは、Pod同士をつなぐ部品（CNI）。対応していないと、**書いてもエラーにならず、黙って無視される**。minikubeの公式ドキュメントは、標準の部品（kindnet）を非対応としてCalicoを案内しているので、2で `--cni=calico` を付けた。動いているか確かめる。
+
+```sh
+kubectl -n kube-system rollout status daemonset/calico-node
+```
+
+`not found` なら、`--cni=calico` なしで作っている。後から替えるより、[2の手順](2_cluster.md#クラスタを作る)で作り直すほうが早い。なお、minikube v1.39.0で試すと、標準の部品でも受信の制限は効いた。公式の説明と実物がずれることもあるので、**効いているかは自分で通信を試して確かめる**。
+
 まず、誰からでも届くことを確認する。
 
 ```sh
@@ -235,7 +243,7 @@ kubectl label pod client access-
 - blogの `podSelector: {}` は「この名前空間のすべてのPod」。受信はcloudflaredの名前空間からだけ、送信はすべて拒否。
 - cloudflaredの送信は、DNS、blogの8080番、Cloudflareへのポートだけを許可する。
 - `except` に家のLANで使われるアドレスを書き、**cloudflaredが破られても、家の中の機器には届かない**ようにしている。
-- NetworkPolicyを実際に効かせるのは、ネットワークを担う部品。k3sには標準で入っているが、対応していないクラスタでは、書いても黙って無視される。
+- 本番のk3sは、NetworkPolicyを効かせる部品を標準で持っている。Calicoを足す必要はない。
 
 ## 確認問題
 
@@ -256,6 +264,7 @@ kubectl label pod client access-
 
 - [Pod Security Standards](https://kubernetes.io/docs/concepts/security/pod-security-standards/)
 - [Network Policies](https://kubernetes.io/docs/concepts/services-networking/network-policies/)
+- [minikube: Network Policy](https://minikube.sigs.k8s.io/docs/handbook/network_policy/)
 - [RBAC Good Practices](https://kubernetes.io/docs/concepts/security/rbac-good-practices/)
 - [Kubernetes Network Policy Recipes（英語）](https://github.com/ahmetb/kubernetes-network-policy-recipes)
 

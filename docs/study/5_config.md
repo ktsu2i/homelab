@@ -177,7 +177,7 @@ kubectl delete secret demo-token not-yet
 
 - [cloudflared.yaml](../../apps/cloudflared/cloudflared.yaml)は、Secret `tunnel-token` を環境変数 `TUNNEL_TOKEN` として受け取る。登録を忘れると、いま見た `CreateContainerConfigError` になる。
 - [セットアップ手順](../guide/setup.md#6-インターネットから見えるようにする)では、クリップボードから標準入力で渡す。理由はこの単元のとおり。
-- k3sの設定に `secrets-encryption: true` を入れ、保存時に暗号化している。
+- 本番のk3sの設定には `secrets-encryption: true` を入れ、保存時に暗号化している。練習用のminikubeでは暗号化していないので、本物の秘密は入れない。
 - Secretが増えたら、暗号化したままGitに置けるSOPS + ageを使う予定。
 
 ## 確認問題

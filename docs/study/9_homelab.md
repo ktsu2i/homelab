@@ -13,7 +13,7 @@ cd ~/repos/homelab
 kubectl config current-context
 ```
 
-**`k3d-study` と出ることを確かめてから進む。**
+**`study` と出ることを確かめてから進む。**
 
 ## Kustomize
 
@@ -133,12 +133,21 @@ homelabでは、手動の流れが一通り動いてからFluxを入れる。先
 
 ## 練習用クラスタと本番の違い
 
-| | 練習用（k3d） | 本番（ミニPC） |
+マニフェストは、どちらにも同じものを使える。違うのは、その下の土台。
+
+| | 練習用（minikube） | 本番（ミニPCのk3s） |
 | --- | --- | --- |
 | ノード | Dockerコンテナ2つ | Debianのマシン1台 |
+| Kubernetes | v1.37.0 | v1.37.4+k3s1 |
+| 頭脳の部品 | 1つずつPodとして動く | k3s本体の中で動く |
+| データストア | etcd | SQLite |
+| NetworkPolicy | Calicoが効かせる | k3sの標準の部品が効かせる |
+| ストレージ | アドオンで `local-path` を足す | 標準で `local-path` |
+| Secretの保存時の暗号化 | なし | あり |
 | CPU | arm64 | amd64 |
-| イメージ | `k3d image import` でも渡せる | GHCRから取得する |
+| イメージ | `minikube image load` でも渡せる | GHCRから取得する |
 | 接続情報 | `~/.kube/config` | `~/.kube/homelab.yaml` |
+| コンテキスト名 | `study` | `default` |
 | 外部公開 | なし | Cloudflare Tunnel |
 | 壊したら | 作り直す | [セットアップ手順](../guide/setup.md)に沿って作り直す |
 
@@ -164,7 +173,7 @@ homelabでは、手動の流れが一通り動いてからFluxを入れる。先
 ```sh
 kubectl delete namespace cloudflared
 kubectl delete -k apps/blog/staging
-k3d cluster delete study
+minikube delete -p study
 ```
 
 ## この先

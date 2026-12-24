@@ -40,7 +40,7 @@ ServiceはDeploymentを知らない。見るのは**Podのラベルだけ**。
 | 種類 | 届く範囲 | homelabで使うか |
 | --- | --- | --- |
 | ClusterIP（標準） | クラスタの中だけ | 使う |
-| NodePort | ノードのIPアドレスと、決まったポート | 使わない |
+| NodePort | ノードのIPアドレスと、決まったポート | 使わない（練習で一度試す） |
 | LoadBalancer | 外部のロードバランサー経由 | 使わない |
 
 ## 手を動かす
@@ -76,12 +76,12 @@ kubectl get pods -l app=hello -o wide
 ClusterIPはMacから直接は見えない。クラスタの中に、確認用のPodを置く。
 
 ```sh
-kubectl run client --image=busybox:1.37 --restart=Never --command -- sleep infinity
+kubectl run client --image=busybox:1.37 --command -- sleep infinity
 kubectl wait --for=condition=Ready pod/client --timeout=60s
 kubectl exec client -- wget -qO- http://hello
 ```
 
-`http://hello` という名前だけでつながった。作った直後は `Connection refused` になることがあるので、数秒待ってやり直す。
+`http://hello` という名前だけでつながった。作った直後は `bad address` や `Connection refused` になることがあるので、数秒待ってやり直す。
 
 何度か呼ぶと、応答するPodが変わる。
 
@@ -114,11 +114,37 @@ kubectl exec client -- cat /etc/resolv.conf
 ```sh
 kubectl rollout restart deployment/hello
 kubectl rollout status deployment/hello
+sleep 5
 kubectl get endpointslices -l kubernetes.io/service-name=hello
-kubectl exec client -- wget -qO- http://hello/whoami
+kubectl exec client -- wget -T 3 -qO- http://hello/whoami
 ```
 
 PodのIPアドレスは変わったのに、同じ名前でつながる。
+
+届け先の変更が各ノードに行き渡るまでには、少し時間がかかる。入れ替えの直後は、消えたPodに送られて `timed out` になることがあるので、数秒待ってからつなぐ。`-T 3` は「3秒で諦める」指定で、付けないと2分ほど待たされることがある。
+
+### Macからつなぐ
+
+確認だけなら、3で使った `kubectl port-forward` で足りる。本番でも同じように使える。
+
+minikubeの入門記事では、NodePortと `minikube service` の組み合わせもよく使われる。違いを見ておく。
+
+```sh
+kubectl expose deployment hello --name=hello-nodeport --type=NodePort --port=80 --target-port=http
+kubectl get service hello-nodeport
+```
+
+`PORT(S)` の `80:3xxxx/TCP` は、「ノードの3xxxx番に来たら、Serviceの80番に届ける」という意味。Macではノードがコンテナの中にいて、ノードのIPアドレスに直接は届かない。`minikube service` が、代わりに通り道を作る。
+
+```sh
+minikube service hello-nodeport -p study --url
+```
+
+表示された `http://127.0.0.1:<番号>` をブラウザーで開く。このコマンドを動かしている間だけつながる。Ctrl+Cで止めて、片付ける。
+
+```sh
+kubectl delete service hello-nodeport
+```
 
 ## 壊してみる
 
@@ -126,6 +152,7 @@ PodのIPアドレスは変わったのに、同じ名前でつながる。
 
 ```sh
 kubectl patch service hello -p '{"spec":{"selector":{"app":"helo"}}}'
+sleep 5
 kubectl get endpointslices -l kubernetes.io/service-name=hello
 kubectl exec client -- wget -T 3 -qO- http://hello
 ```
@@ -189,6 +216,7 @@ kubectl apply -f service.yaml
 - [DNS for Services and Pods](https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/)
 - [Debug Services](https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/)
 - [Ingress NGINX Retirement](https://kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/)
+- [minikube: Accessing apps](https://minikube.sigs.k8s.io/docs/handbook/accessing/): NodePortとLoadBalancerを手元で試す
 - [kube-proxyの仕組み（iximiuz Labs、英語）](https://labs.iximiuz.com/courses/kubelings-dbd840c8/module-04/kube-proxy-dataplane): Serviceの裏側まで知りたくなったら
 
 前: [3. PodとDeployment](3_deployment.md) / 次: [5. ConfigMapとSecret](5_config.md)

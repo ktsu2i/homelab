@@ -45,7 +45,7 @@ docker system df
 docker run --rm busybox:1.37 df -h /
 ```
 
-最後のコマンドの `Available` は、Docker用の仮想ディスクの空き。**10GBほど空けておく。** 足りないとイメージを作れず、2で作るクラスタでもPodが動かない。
+最後のコマンドの `Available` は、Docker用の仮想ディスクの空き。**10GBほど空けておく。** 2でminikubeが作るクラスタも、このディスクを使う（2台で約4GB）。足りないと、イメージもクラスタも作れない。
 
 <details>
 <summary>空きが足りないとき</summary>

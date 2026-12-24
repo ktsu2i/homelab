@@ -88,7 +88,7 @@ kubectl top nodes
 kubectl top pods
 ```
 
-`kubectl top` で実際の使用量が分かる。作った直後は、出るまで1分ほどかかる。**limitsは勘で決めず、測って決める。**
+`kubectl top` で実際の使用量が分かる。集めているのは、2で足したmetrics-server。`Metrics API not available` と出たり、作った直後のPodが出なかったりしたら、1分ほど待つ。**limitsは勘で決めず、測って決める。**
 
 ## 調べ方の型
 
@@ -244,7 +244,9 @@ kubectl rollout status deployment/hello
 
 ### ノードの容量不足
 
-`Pending` の理由に `disk-pressure` や `untolerated taint` と出たら、ノードのディスクが足りない。k3dでは、Docker用の仮想ディスクが満杯になると起こる。[1の準備](1_container.md#準備)を見て空きを作る。
+本番のk3sで、`Pending` の理由に `disk-pressure` や `untolerated taint` と出たら、ノードのディスクが足りない。kubeletが空きの減少に気付き、新しいPodを置かせないようにしている。
+
+minikubeはこの仕組みを切ってあるので、`disk-pressure` は出ない。代わりに、Docker用の仮想ディスクが満杯になると、`no space left on device` でイメージの取得や書き込みが失敗する。[1の準備](1_container.md#準備)を見て空きを作る。
 
 ## homelabでは
 
