@@ -1,0 +1,7 @@
+# /etc/rancher/k3s/config.yaml (k3s v1.37.4+k3s1)
+disable:
+  - traefik
+  - servicelb
+secrets-encryption: true
+tls-san:
+  - homelab.local

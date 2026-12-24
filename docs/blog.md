@@ -28,7 +28,7 @@ HTTPSはCloudflareが受け持つ。クラスタ側での証明書の管理は�
 
 ## コンテナイメージ
 
-GitHub Actionsで作る。正はblogリポジトリ側で、[PR #153](https://github.com/ktsu2i/blog/pull/153) で追加する。要点は次のとおり。
+GitHub Actionsで作る。正はblogリポジトリ側で、[PR #153](https://github.com/ktsu2i/blog/pull/153) で追加した。要点は次のとおり。
 
 `Dockerfile`:
 
@@ -133,211 +133,26 @@ PRごとのプレビュー環境は作らない。必要になったら検討す
 
 ## マニフェスト
 
-`<...>` は置き換える。
+- **blog:** [apps/blog](../apps/blog)。stagingと本番は、名前空間とイメージのタグだけが違う。共通部分は `base` に置く。
+- **cloudflared:** [apps/cloudflared](../apps/cloudflared)。トークンはGitに入れず、Secretに手で登録する。
 
-### blog
+NetworkPolicyで通信を次のように絞っている。2026-12-24に手元のDocker上のk3s v1.37.4+k3s1で、この制限が効くことを確かめた。
 
-stagingと本番は、名前空間とイメージのタグだけが違う。共通部分を `base` に置く。
-
-`apps/blog/base/kustomization.yaml`:
-
-```yaml
-apiVersion: kustomize.config.k8s.io/v1beta1
-kind: Kustomization
-resources:
-  - blog.yaml
-```
-
-`apps/blog/staging/kustomization.yaml`（本番は `production` に置き、`blog-staging` を `blog-production` にする）:
-
-```yaml
-apiVersion: kustomize.config.k8s.io/v1beta1
-kind: Kustomization
-namespace: blog-staging
-resources:
-  - namespace.yaml
-  - ../base
-images:
-  - name: ghcr.io/ktsu2i/blog
-    newTag: <commit-sha>
-```
-
-`apps/blog/staging/namespace.yaml`:
-
-```yaml
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: blog-staging
-```
-
-`apps/blog/base/blog.yaml`:
-
-```yaml
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: blog
-spec:
-  replicas: 1
-  selector:
-    matchLabels: { app: blog }
-  template:
-    metadata:
-      labels: { app: blog }
-    spec:
-      automountServiceAccountToken: false
-      securityContext:
-        runAsNonRoot: true
-        runAsUser: 101
-        seccompProfile: { type: RuntimeDefault }
-      containers:
-        - name: nginx
-          image: ghcr.io/ktsu2i/blog
-          ports:
-            - { name: http, containerPort: 8080 }
-          securityContext:
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            capabilities: { drop: [ALL] }
-          resources:
-            requests: { cpu: 10m, memory: 24Mi }
-            limits: { memory: 64Mi }
-          readinessProbe:
-            httpGet: { path: /healthz, port: http }
-          livenessProbe:
-            httpGet: { path: /healthz, port: http }
-            periodSeconds: 30
-          volumeMounts:
-            - { name: tmp, mountPath: /tmp }
-      volumes:
-        - name: tmp
-          emptyDir: {}
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: blog
-spec:
-  selector: { app: blog }
-  ports:
-    - { name: http, port: 80, targetPort: http }
----
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: blog
-spec:
-  podSelector: {}
-  policyTypes: [Ingress, Egress]
-  ingress:
-    - from:
-        - namespaceSelector:
-            matchLabels: { kubernetes.io/metadata.name: cloudflared }
-      ports:
-        - { protocol: TCP, port: 8080 }
-```
-
-### cloudflared
-
-```yaml
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: cloudflared
----
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: cloudflared
-  namespace: cloudflared
-spec:
-  replicas: 1
-  selector:
-    matchLabels: { app: cloudflared }
-  template:
-    metadata:
-      labels: { app: cloudflared }
-    spec:
-      automountServiceAccountToken: false
-      securityContext:
-        runAsNonRoot: true
-        runAsUser: 65532
-        seccompProfile: { type: RuntimeDefault }
-      containers:
-        - name: cloudflared
-          image: cloudflare/cloudflared:2026.12.2
-          args: [tunnel, --no-autoupdate, --metrics, "0.0.0.0:2000", run]
-          env:
-            - name: TUNNEL_TOKEN
-              valueFrom:
-                secretKeyRef: { name: tunnel-token, key: token }
-          securityContext:
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            capabilities: { drop: [ALL] }
-          resources:
-            requests: { cpu: 10m, memory: 48Mi }
-            limits: { memory: 128Mi }
-          readinessProbe:
-            httpGet: { path: /ready, port: 2000 }
-          livenessProbe:
-            httpGet: { path: /ready, port: 2000 }
-            initialDelaySeconds: 30
-            periodSeconds: 30
-            failureThreshold: 6
----
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: cloudflared
-  namespace: cloudflared
-spec:
-  podSelector: {}
-  policyTypes: [Ingress, Egress]
-  egress:
-    - to:
-        - namespaceSelector:
-            matchLabels: { kubernetes.io/metadata.name: kube-system }
-      ports:
-        - { protocol: UDP, port: 53 }
-        - { protocol: TCP, port: 53 }
-    - to:
-        - namespaceSelector:
-            matchExpressions:
-              - key: kubernetes.io/metadata.name
-                operator: In
-                values: [blog-staging, blog-production]
-      ports:
-        - { protocol: TCP, port: 8080 }
-    - to:
-        - ipBlock:
-            cidr: 0.0.0.0/0
-            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]
-      ports:
-        - { protocol: TCP, port: 7844 }
-        - { protocol: UDP, port: 7844 }
-        - { protocol: TCP, port: 443 }
-```
+| 通信 | 可否 |
+| --- | --- |
+| cloudflared → stagingと本番のblog | 許可 |
+| cloudflared → Cloudflare（7844、443） | 許可 |
+| cloudflared → 家のLANなどのプライベートアドレス | 遮断 |
+| それ以外のPod → blog | 遮断 |
+| blog → 外部 | 遮断 |
 
 cloudflaredのメモリ値は仮置きなので、`kubectl top pod` で測って直す。
-
-トークンはGitに入れず、手で登録する。`tunnel-token.txt` は末尾に改行を入れずに作り、登録したら消す。
-
-```sh
-kubectl -n cloudflared create secret generic tunnel-token --from-file=token=./tunnel-token.txt
-```
 
 ノードが1台の間は `replicas: 1` のままにする。2台目を足したら `replicas: 2` にし、別々のノードに分ける。
 
 ## ステージングで動かす
 
-1. ミニPCに [k3sの設定](./architecture.md#k3sの設定) を置き、版を固定してk3sを入れる。
-2. CloudflareでTunnelを作り、トークンをSecretに登録する。
-3. cloudflaredとstagingのblogを適用する。本番用はまだ適用しない。
-4. Tunnelに `staging.ktsu2i.dev` を追加し、転送先を `http://blog.blog-staging.svc.cluster.local:80` にする。
-5. Cloudflare Accessでステージングを自分だけに制限する。検索エンジンへの重複登録も防げる。
-6. 日英のページ、RSS、OG画像、404ページを確認する。
+手順は [setup.md](./setup.md) に分けた。`staging.ktsu2i.dev` はCloudflare Accessで自分だけに制限する。検索エンジンへの重複登録も防げる。
 
 この間も、本番はWorkersのまま変えない。
 

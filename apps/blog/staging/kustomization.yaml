@@ -1,0 +1,9 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: blog-staging
+resources:
+  - namespace.yaml
+  - ../base
+images:
+  - name: ghcr.io/ktsu2i/blog
+    newTag: 4df7211d3b62ef8a36847d22c6197e464095dcaa

@@ -12,7 +12,7 @@
 - Cloudflare Workersでの配信は、本番の切り替えが安定したらやめる。
 - 手持ちのRaspberry Pi 3 B+は、当面使わない。
 
-blogの配信設定と移行手順は [blog.md](./blog.md) に分けた。
+blogの配信設定と移行手順は [blog.md](./blog.md)、ミニPCの作業手順は [setup.md](./setup.md) に分けた。
 
 ## 構成
 
@@ -63,10 +63,14 @@ disable:
   - traefik
   - servicelb
 secrets-encryption: true
+tls-san:
+  - homelab.local
 ```
 
 - cloudflaredからblogへ直接つなぐので、Traefikとservicelbは使わない。
-- 執筆時点のstableは v1.37.4+k3s1。入れるときに版を指定し、使った版をこのリポジトリに記録する。
+- `tls-san` は、Macから `homelab.local` という名前でつなぐため。IPアドレスが変わっても使える。
+- 版は v1.37.4+k3s1（執筆時点のstable）に固定する。
+- 実際のファイルは [nodes/homelab/config.yaml](../nodes/homelab/config.yaml)。
 
 ## ネットワークとセキュリティ
 
@@ -89,7 +93,7 @@ homelab/
 │   │   ├── staging/     # stagingの名前空間とイメージのタグ
 │   │   └── production/  # 本番の名前空間とイメージのタグ
 │   └── cloudflared/     # Namespace、Deployment、NetworkPolicy
-└── nodes/             # k3sのconfig.yamlとセットアップ手順
+└── nodes/             # k3sのconfig.yaml
 ```
 
 Dockerfileとイメージのビルドはblogリポジトリに置く。
