@@ -1,0 +1,15 @@
+min_version = "2026.12.3"
+
+[tools]
+"aqua:jdx/hk" = "2.11.1"
+"github:jdx/arbitre" = "3.0.0"
+"aqua:koalaman/shellcheck" = "0.11.0"
+"aqua:zizmorcore/zizmor" = "1.33.1"
+
+[settings]
+lockfile = true
+locked = true
+
+[tasks."lint:actions"]
+description = "Lint GitHub Actions workflows"
+run = ["arbitre", "zizmor ."]
