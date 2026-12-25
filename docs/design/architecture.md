@@ -57,7 +57,7 @@ flowchart LR
 | blog の配信 | nginx |
 | イメージの置き場 | GHCR |
 | デプロイ | Flux |
-| クラスタの外の設定 | Terraform（今は Cloudflare の R2 バケット `vaultwarden-backup` と、staging の Access）。GitHub Actions で反映し、state は R2 のバケット `homelab-tfstate` に置く |
+| クラスタの外の設定 | Terraform（Cloudflare の Tunnel、DNS、staging の Access、R2 バケット `vaultwarden-backup`）。GitHub Actions で反映し、state は R2 のバケット `homelab-tfstate` に置く |
 | シークレット | `kubectl` で手動作成し、Git には入れない |
 | バックアップ | restic で暗号化して Cloudflare R2 へ |
 
@@ -94,7 +94,7 @@ NetworkPolicy で、Pod の通信を次のように絞る。
 | Secret `cloudflared/tunnel-token` | `token`: Tunnel のトークン |
 | Secret `vaultwarden/vaultwarden` | `domain`: Vaultwarden の URL |
 | Secret `vaultwarden/vaultwarden-backup` | `RESTIC_REPOSITORY`、`RESTIC_PASSWORD`、`AWS_ACCESS_KEY_ID`、`AWS_SECRET_ACCESS_KEY` |
-| Cloudflare | Tunnel の公開ホスト名、R2 のバケット `homelab-tfstate`、R2 の API トークン、Terraform 用の API トークン |
+| Cloudflare | R2 のバケット `homelab-tfstate`、R2 の API トークン、Terraform 用の API トークン |
 | GitHub Actions の Variables | `CLOUDFLARE_ACCOUNT_ID` |
 | GitHub Actions の Secrets | `ACCESS_ALLOWED_EMAIL`、`CLOUDFLARE_API_TOKEN`、`TFSTATE_ACCESS_KEY_ID`、`TFSTATE_SECRET_ACCESS_KEY` |
 | Tailscale | MagicDNS、HTTPS Certificates、キー期限の無効化、ミニ PC での `tailscale serve` |
@@ -120,7 +120,6 @@ homelab/
 
 ## 将来やること
 
-- Cloudflare の Tunnel と DNS も Terraform で管理する。
 - 自宅の外からの死活監視を入れる。
 - Vaultwarden のバックアップが失敗したら通知する。
 - 本家 Bitwarden から Vaultwarden へ一本化する。
