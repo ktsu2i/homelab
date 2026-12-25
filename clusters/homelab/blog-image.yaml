@@ -1,0 +1,46 @@
+# Bump the staging blog tag in Git when CI publishes a new image
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: blog
+  namespace: flux-system
+spec:
+  image: ghcr.io/ktsu2i/blog
+  interval: 2m
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: blog
+  namespace: flux-system
+spec:
+  imageRepositoryRef: { name: blog }
+  # Tags are <CI run number>-<commit SHA>; the highest run number wins
+  filterTags:
+    pattern: '^(?P<run>[0-9]+)-[0-9a-f]{40}$'
+    extract: '$run'
+  policy:
+    numerical: { order: asc }
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageUpdateAutomation
+metadata:
+  name: blog-staging
+  namespace: flux-system
+spec:
+  interval: 10m
+  sourceRef: { kind: GitRepository, name: flux-system }
+  git:
+    checkout:
+      ref: { branch: main }
+    commit:
+      author: { name: Flux, email: flux@homelab.local }
+      messageTemplate: |-
+        chore: bump staging blog image
+
+        {{ range .Changed.Changes }}{{ .OldValue }} -> {{ .NewValue }}
+        {{ end }}
+    push: { branch: main }
+  update:
+    path: ./apps/blog/staging
+    strategy: Setters
