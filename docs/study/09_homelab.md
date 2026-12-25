@@ -48,12 +48,12 @@ diff <(kubectl kustomize apps/blog/staging) <(kubectl kustomize apps/blog/produc
 
 | 部分 | 単元 |
 | --- | --- |
-| Deployment、`replicas`、`selector`、`labels` | [3](3_deployment.md) |
-| `automountServiceAccountToken`、`securityContext` | [7](7_security.md) |
-| `resources`、`readinessProbe`、`livenessProbe` | [6](6_debug.md) |
-| `volumes`、`emptyDir` | [7](7_security.md)、[8](8_storage.md) |
-| Service、`targetPort: http` | [4](4_service.md) |
-| NetworkPolicy | [7](7_security.md) |
+| Deployment、`replicas`、`selector`、`labels` | [3](03_deployment.md) |
+| `automountServiceAccountToken`、`securityContext` | [7](07_security.md) |
+| `resources`、`readinessProbe`、`livenessProbe` | [6](06_debug.md) |
+| `volumes`、`emptyDir` | [7](07_security.md)、[8](08_storage.md) |
+| Service、`targetPort: http` | [4](04_service.md) |
+| NetworkPolicy | [7](07_security.md) |
 
 [cloudflared.yaml](../../apps/cloudflared/cloudflared.yaml)も同じように読む。Serviceがないのは、cloudflaredが外へつなぎに行く側で、クラスタの中から呼ばれることがないため。
 
@@ -194,4 +194,4 @@ minikube delete -p study
 - [Declarative Management Using Kustomize](https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/)
 - [自宅にKubernetes環境を作ってみた（コドモン）](https://tech.codmon.com/entry/2026/12/18/090000): 近い構成の実例
 
-前: [8. ストレージ](8_storage.md) / 次: [10. FluxとGitOps](10_flux.md)
+前: [8. ストレージ](08_storage.md) / 次: [10. FluxとGitOps](10_flux.md)

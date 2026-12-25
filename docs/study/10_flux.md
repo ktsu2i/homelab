@@ -53,7 +53,7 @@ Fluxへの指示も、マニフェストで書く。
 
 ### 準備
 
-練習用クラスタを使う。消していたら、[2](2_cluster.md)の `minikube start` で作り直す。
+練習用クラスタを使う。消していたら、[2](02_cluster.md)の `minikube start` で作り直す。
 
 ```sh
 kubectl config current-context
@@ -313,7 +313,7 @@ kubectl -n flux-hello get pods
 
 今度は適用まで進み、`HealthCheckFailed` が出る。`wait: true` なので、Podの準備ができるまで見届け、`timeout`（1分）で失敗とした。
 
-古いPodは `Running` のまま、新しいPodだけが `ImagePullBackOff` になる。Fluxは「動かない」ことまでは教えるが、**自動で前の版には戻さない**。原因は、[6](6_debug.md)と同じく `kubectl describe pod` で調べる。
+古いPodは `Running` のまま、新しいPodだけが `ImagePullBackOff` になる。Fluxは「動かない」ことまでは教えるが、**自動で前の版には戻さない**。原因は、[6](06_debug.md)と同じく `kubectl describe pod` で調べる。
 
 直すのも、戻すのもGitで行う。
 
@@ -415,4 +415,4 @@ minikube delete -p study
 - [Flux: Kustomization](https://fluxcd.io/flux/components/kustomize/kustomizations/)
 - [Flux: Image Update Automation](https://fluxcd.io/flux/guides/image-update/): stagingのタグの更新を自動にするとき
 
-前: [9. homelabを読み解く](9_homelab.md) / [目次に戻る](README.md)
+前: [9. homelabを読み解く](09_homelab.md) / [目次に戻る](README.md)

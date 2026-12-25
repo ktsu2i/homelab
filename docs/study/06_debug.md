@@ -246,7 +246,7 @@ kubectl rollout status deployment/hello
 
 本番のk3sで、`Pending` の理由に `disk-pressure` や `untolerated taint` と出たら、ノードのディスクが足りない。kubeletが空きの減少に気付き、新しいPodを置かせないようにしている。
 
-minikubeはこの仕組みを切ってあるので、`disk-pressure` は出ない。代わりに、Docker用の仮想ディスクが満杯になると、`no space left on device` でイメージの取得や書き込みが失敗する。[1の準備](1_container.md#準備)を見て空きを作る。
+minikubeはこの仕組みを切ってあるので、`disk-pressure` は出ない。代わりに、Docker用の仮想ディスクが満杯になると、`no space left on device` でイメージの取得や書き込みが失敗する。[1の準備](01_container.md#準備)を見て空きを作る。
 
 ## homelabでは
 
@@ -278,4 +278,4 @@ minikubeはこの仕組みを切ってあるので、`disk-pressure` は出な�
 - [トラブルシューティングの図解（learnkube、英語）](https://learnkube.com/troubleshooting-deployments)
 - [CPUのlimitsを使わない理由（Robusta、英語）](https://home.robusta.dev/blog/stop-using-cpu-limits): 一つの立場として読む
 
-前: [5. ConfigMapとSecret](5_config.md) / 次: [7. セキュリティ](7_security.md)
+前: [5. ConfigMapとSecret](05_config.md) / 次: [7. セキュリティ](07_security.md)

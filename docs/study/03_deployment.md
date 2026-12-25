@@ -218,4 +218,4 @@ kubectl apply -f deployment.yaml
 - [Deployments](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/)
 - [Labels and Selectors](https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/)
 
-前: [2. クラスタとkubectl](2_cluster.md) / 次: [4. ServiceとDNS](4_service.md)
+前: [2. クラスタとkubectl](02_cluster.md) / 次: [4. ServiceとDNS](04_service.md)

@@ -199,4 +199,4 @@ Kubernetesは、これらを自動で行う。代わりに、覚えることが�
 - [Docker: Get started](https://docs.docker.com/get-started/)
 - [Docker: Dockerfile reference](https://docs.docker.com/reference/dockerfile/)
 
-次: [2. クラスタとkubectl](2_cluster.md)
+次: [2. クラスタとkubectl](02_cluster.md)

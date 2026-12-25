@@ -219,4 +219,4 @@ kubectl apply -f service.yaml
 - [minikube: Accessing apps](https://minikube.sigs.k8s.io/docs/handbook/accessing/): NodePortとLoadBalancerを手元で試す
 - [kube-proxyの仕組み（iximiuz Labs、英語）](https://labs.iximiuz.com/courses/kubelings-dbd840c8/module-04/kube-proxy-dataplane): Serviceの裏側まで知りたくなったら
 
-前: [3. PodとDeployment](3_deployment.md) / 次: [5. ConfigMapとSecret](5_config.md)
+前: [3. PodとDeployment](03_deployment.md) / 次: [5. ConfigMapとSecret](05_config.md)

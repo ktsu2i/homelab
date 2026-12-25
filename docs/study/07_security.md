@@ -152,7 +152,7 @@ NetworkPolicyを実際に効かせるのは、Pod同士をつなぐ部品（CNI�
 kubectl -n kube-system rollout status daemonset/calico-node
 ```
 
-`not found` なら、`--cni=calico` なしで作っている。後から替えるより、[2の手順](2_cluster.md#クラスタを作る)で作り直すほうが早い。なお、minikube v1.39.0で試すと、標準の部品でも受信の制限は効いた。公式の説明と実物がずれることもあるので、**効いているかは自分で通信を試して確かめる**。
+`not found` なら、`--cni=calico` なしで作っている。後から替えるより、[2の手順](02_cluster.md#クラスタを作る)で作り直すほうが早い。なお、minikube v1.39.0で試すと、標準の部品でも受信の制限は効いた。公式の説明と実物がずれることもあるので、**効いているかは自分で通信を試して確かめる**。
 
 まず、誰からでも届くことを確認する。
 
@@ -268,4 +268,4 @@ kubectl label pod client access-
 - [RBAC Good Practices](https://kubernetes.io/docs/concepts/security/rbac-good-practices/)
 - [Kubernetes Network Policy Recipes（英語）](https://github.com/ahmetb/kubernetes-network-policy-recipes)
 
-前: [6. ヘルスチェックとデバッグ](6_debug.md) / 次: [8. ストレージ](8_storage.md)
+前: [6. ヘルスチェックとデバッグ](06_debug.md) / 次: [8. ストレージ](08_storage.md)
