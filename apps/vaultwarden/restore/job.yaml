@@ -1,0 +1,59 @@
+# Applied by hand, never by Flux. See docs/guide/vaultwarden.md
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: restore
+  namespace: vaultwarden
+spec:
+  backoffLimit: 0
+  template:
+    metadata:
+      labels: { app: vaultwarden-backup }
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: restore
+          image: restic/restic:0.20.0
+          command: [/bin/sh, -euc]
+          args:
+            - |
+              # Download first, so a failure here leaves the current data untouched
+              restic restore latest:/snapshot --host vaultwarden --target /restore
+              test -s /restore/db.sqlite3
+              old=/data/before-restore-$(date +%Y%m%d-%H%M%S)
+              mkdir "$old"
+              for f in /data/db.sqlite3* /data/rsa_key* /data/config.json /data/attachments /data/sends; do
+                if [ -e "$f" ]; then mv "$f" "$old"/; fi
+              done
+              cp -R /restore/. /data/
+              ls -l /data
+          envFrom:
+            - secretRef: { name: vaultwarden-backup }
+          env:
+            - { name: AWS_DEFAULT_REGION, value: auto }
+            - { name: RESTIC_CACHE_DIR, value: /tmp/cache }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 10m, memory: 64Mi }
+            limits: { memory: 512Mi }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: restore, mountPath: /restore }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: data }
+        - name: restore
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
