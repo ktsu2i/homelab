@@ -201,4 +201,4 @@ kubectl delete secret demo-token not-yet
 - [Secrets](https://kubernetes.io/docs/concepts/configuration/secret/)
 - [Good practices for Kubernetes Secrets](https://kubernetes.io/docs/concepts/security/secrets-good-practices/)
 
-前: [4. ServiceとDNS](4_service.md) / 次: [6. ヘルスチェックとデバッグ](6_debug.md)
+前: [4. ServiceとDNS](04_service.md) / 次: [6. ヘルスチェックとデバッグ](06_debug.md)

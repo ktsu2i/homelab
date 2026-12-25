@@ -194,7 +194,7 @@ kubectl apply -f deployment.yaml
 [blog.yaml](../../apps/blog/base/blog.yaml)の先頭がDeployment。
 
 - `replicas: 1` なのは、ノードが1台だから。2つにしても、ミニPCが止まれば両方止まる。1つでも、更新は新しいPodの準備を待ってから入れ替わる。
-- リリースはタグを書き換えて `apply` するだけ。切り戻しは、GitのPRをRevertして `apply` する。どちらも、この単元でやったことと同じ。
+- リリースはタグを書き換えるだけ。切り戻しは、GitのPRをRevertする。`apply` はFluxが代わりに行う（[10](10_flux.md)）が、起こることはこの単元と同じ。
 - `labels: { app: blog }` は、YAMLの短い書き方。改行して書いたものと同じ意味。
 
 ## 確認問題
@@ -218,4 +218,4 @@ kubectl apply -f deployment.yaml
 - [Deployments](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/)
 - [Labels and Selectors](https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/)
 
-前: [2. クラスタとkubectl](2_cluster.md) / 次: [4. ServiceとDNS](4_service.md)
+前: [2. クラスタとkubectl](02_cluster.md) / 次: [4. ServiceとDNS](04_service.md)

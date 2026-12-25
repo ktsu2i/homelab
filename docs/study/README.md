@@ -17,15 +17,16 @@ Kubernetesを知らない状態から始めて、**このリポジトリのマ�
 
 | # | 単元 | できるようになること | homelabでの出番 |
 | --- | --- | --- | --- |
-| 1 | [コンテナ](1_container.md) | イメージを作って動かす | blogのDockerfile |
-| 2 | [クラスタとkubectl](2_cluster.md) | minikubeで練習用クラスタを作り、中を覗く | ミニPCのk3s |
-| 3 | [PodとDeployment](3_deployment.md) | アプリを動かし、更新し、戻す | blogのリリース |
-| 4 | [ServiceとDNS](4_service.md) | Podに安定した宛先でつなぐ | cloudflared → blog |
-| 5 | [ConfigMapとSecret](5_config.md) | 設定と秘密の値を外から渡す | Tunnelのトークン |
-| 6 | [ヘルスチェックとデバッグ](6_debug.md) | 動かない原因を順に絞り込む | 障害対応 |
-| 7 | [セキュリティ](7_security.md) | 権限と通信を必要な分だけに絞る | NetworkPolicy |
-| 8 | [ストレージ](8_storage.md) | Podが消えてもデータを残す | 将来のVaultwarden |
-| 9 | [homelabを読み解く](9_homelab.md) | このリポジトリを読み、変更を反映する | 全部 |
+| 1 | [コンテナ](01_container.md) | イメージを作って動かす | blogのDockerfile |
+| 2 | [クラスタとkubectl](02_cluster.md) | minikubeで練習用クラスタを作り、中を覗く | ミニPCのk3s |
+| 3 | [PodとDeployment](03_deployment.md) | アプリを動かし、更新し、戻す | blogのリリース |
+| 4 | [ServiceとDNS](04_service.md) | Podに安定した宛先でつなぐ | cloudflared → blog |
+| 5 | [ConfigMapとSecret](05_config.md) | 設定と秘密の値を外から渡す | Tunnelのトークン |
+| 6 | [ヘルスチェックとデバッグ](06_debug.md) | 動かない原因を順に絞り込む | 障害対応 |
+| 7 | [セキュリティ](07_security.md) | 権限と通信を必要な分だけに絞る | NetworkPolicy |
+| 8 | [ストレージ](08_storage.md) | Podが消えてもデータを残す | 将来のVaultwarden |
+| 9 | [homelabを読み解く](09_homelab.md) | このリポジトリを読み、変更を反映する | 全部 |
+| 10 | [FluxとGitOps](10_flux.md) | Gitの変更が自動で反映される仕組みを知り、止まったら調べる | 普段のデプロイ |
 
 [セットアップ手順](../guide/setup.md)は、4まで終えると大半の意味が分かる。5と6まで終えてから始めると、つまずいたときに自分で調べやすい。
 
@@ -55,6 +56,7 @@ flowchart TB
 | minikube | v1.39.0（dockerドライバー、containerd） |
 | Kubernetes（練習用クラスタ） | v1.37.0 |
 | kubectl | v1.38.0 |
+| Flux（10で使う） | v2.10.2 |
 
 ## 調べ方
 

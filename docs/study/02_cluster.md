@@ -50,7 +50,7 @@ flowchart LR
 - **minikube**: 手元のPCに、学習や開発用のクラスタを作る道具。Kubernetesの公式の入門でも使われる。この教材の練習に使う。
 - **k3s**: Kubernetesを軽くまとめた配布版。上の部品の多くが1つのプログラムに入っている。本番のミニPCで使う。
 
-どちらも中身はKubernetesなので、`kubectl` の操作もマニフェストの書き方も同じ。minikubeでは上の部品が1つずつPodとして見えるので、仕組みを学ぶのに向いている。本番との違いは、出てきたところで補い、[9](9_homelab.md#練習用クラスタと本番の違い)にまとめる。
+どちらも中身はKubernetesなので、`kubectl` の操作もマニフェストの書き方も同じ。minikubeでは上の部品が1つずつPodとして見えるので、仕組みを学ぶのに向いている。本番との違いは、出てきたところで補い、[9](09_homelab.md#練習用クラスタと本番の違い)にまとめる。
 
 ## 手を動かす
 
@@ -258,4 +258,4 @@ minikube start -p study
 - [minikube start](https://minikube.sigs.k8s.io/docs/start/)、[複数ノードの使い方](https://minikube.sigs.k8s.io/docs/tutorials/multi_node/)、[イメージの渡し方](https://minikube.sigs.k8s.io/docs/handbook/pushing/)
 - [minikube: Troubleshooting](https://minikube.sigs.k8s.io/docs/handbook/troubleshooting/): `minikube start` が失敗したとき
 
-前: [1. コンテナ](1_container.md) / 次: [3. PodとDeployment](3_deployment.md)
+前: [1. コンテナ](01_container.md) / 次: [3. PodとDeployment](03_deployment.md)

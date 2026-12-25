@@ -204,4 +204,4 @@ kubectl delete -f cronjob.yaml
 - [StatefulSets](https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/)
 - [CronJob](https://kubernetes.io/docs/concepts/workloads/controllers/cron-jobs/)
 
-前: [7. セキュリティ](7_security.md) / 次: [9. homelabを読み解く](9_homelab.md)
+前: [7. セキュリティ](07_security.md) / 次: [9. homelabを読み解く](09_homelab.md)
