@@ -94,7 +94,7 @@ server {
 
 1. `pnpm build` を実行する。`pnpm exec astro build` では弁護士ドットコムの記事一覧の取得が飛ばされるので使わない。
 2. `linux/arm64` と `linux/amd64` のイメージを作る。DockerfileはCOPYだけなので、エミュレーションは要らない。
-3. `ghcr.io/ktsu2i/blog:<コミットSHA>` としてGHCRに送る。`latest` は使わない。
+3. `ghcr.io/ktsu2i/blog:<CIの実行番号>-<コミットSHA>` としてGHCRに送る。`latest` は使わない。
 4. GHCRのパッケージを公開にする。blogリポジトリは公開なので、中身を隠す必要はない。非公開のままなら `imagePullSecrets` が要る。
 
 ## リリースの流れ
@@ -104,27 +104,29 @@ server {
 ```mermaid
 flowchart LR
   PR[blogのPR] -->|マージ| I[イメージ作成]
-  I --> S[staging.ktsu2i.dev]
-  S -->|確認してhomelabにPR| P[ktsu2i.dev]
+  I -->|Fluxがタグを更新| S[staging.ktsu2i.dev]
+  S -->|確認して、自動で作られたPRをマージ| P[ktsu2i.dev]
 ```
 
 1. blogのPRは、手元の `pnpm dev` とCIで確認してマージする。
 2. GitHub Actionsがイメージを作り、GHCRに送る。
-3. homelabの `apps/blog/staging` のタグを新しいコミットSHAに書き換え、`main` に入れる。Fluxが反映する。
-4. `staging.ktsu2i.dev` で確認する。
-5. homelabに、`apps/blog/production` のタグをstagingと同じ値にするPRを作る。
-6. マージすると、Fluxが本番に反映する。
+3. Fluxが新しいイメージを見つけ、homelabの `apps/blog/staging` のタグを書き換えて `main` にコミットし、反映する。
+4. homelabのGitHub Actionsが、`apps/blog/production` のタグをstagingと同じ値にするPRを作る。すでにあれば更新する。
+5. `staging.ktsu2i.dev` で確認する。
+6. 4のPRをマージすると、Fluxが本番に反映する。
 
-反映の状況は `flux get kustomizations` で見る。前の版に戻すときは、5のPRをRevertしてマージする。Fluxの導入と操作は [flux.md](../guide/flux.md) を参照。
+**自分でやるのは、1と5と6だけ。** 本番のマージを人が行うのは、壊れたものを公開しないため。
+
+反映の状況は `flux get kustomizations` と `flux get images all` で見る。本番を前の版に戻すときは、6のPRをRevertしてマージする。stagingを戻すときは、先に自動更新を止める。Fluxの導入と操作は [flux.md](../guide/flux.md) を参照。
 
 `main` に未確認の変更を溜めると、急ぎの修正だけを先に出しにくくなる。マージしたら早めに確認して本番に出す。
 
-### 後で自動化すること
+### 自動化のしくみ
 
-stagingのタグの書き換えを、Fluxのイメージ自動更新に任せる。本番のタグは、今までどおりPRで変える。
-
-- blogのCIで、イメージのタグに順番が分かる番号を足す。コミットSHAだけでは、Fluxがどれが最新か判断できない。
-- Fluxのデプロイキーに、homelabへの書き込み権限を付ける。
+- イメージのタグは `<CIの実行番号>-<コミットSHA>`。コミットSHAだけでは順番が分からないので、Fluxは実行番号が最大のものを最新とみなす。
+- 設定は [blog-image.yaml](../../clusters/homelab/blog-image.yaml)。書き換える場所は、stagingの `newTag` の後ろの `$imagepolicy` というコメントで示す。**このコメントを消すと、自動更新が止まる。**
+- 本番のPRは [propose-production.yaml](../../.github/workflows/propose-production.yaml) が作る。
+- Fluxのデプロイキーは、homelabに書き込める。クラスタに侵入されると `main` を書き換えられるおそれがあるが、手間が減る利点を取った。
 
 GitHub Actionsから自宅へ直接デプロイはしない。Kubernetes APIを外部に開けることになるため。
 

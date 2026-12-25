@@ -375,6 +375,7 @@ flux trace deployment blog -n blog-production
 - `tunnel-token` はFluxの一覧にないので、Fluxが触ることはない。k3s本体やDebianの設定も、Fluxの担当ではない。
 - `clusters/homelab/flux-system/` は自動生成。手で直さない。
 - GitHubやFluxが止まっても、blogは動き続ける。止まるのは、新しい変更の反映だけ。
+- stagingのタグは、Fluxが新しいイメージを見つけて `main` にコミットする（[自動化のしくみ](../design/blog.md#自動化のしくみ)）。Fluxが直接Podを変えるのではなく、**必ずGitを通す**。
 
 普段の操作は[Fluxの導入手順](../guide/flux.md#普段使うコマンド)にある。
 
@@ -413,6 +414,6 @@ minikube delete -p study
 - [Flux: Core Concepts](https://fluxcd.io/flux/concepts/)
 - [Flux: GitRepository](https://fluxcd.io/flux/components/source/gitrepositories/)
 - [Flux: Kustomization](https://fluxcd.io/flux/components/kustomize/kustomizations/)
-- [Flux: Image Update Automation](https://fluxcd.io/flux/guides/image-update/): stagingのタグの更新を自動にするとき
+- [Flux: Image Update Automation](https://fluxcd.io/flux/guides/image-update/): homelabでstagingのタグを自動で更新している仕組み
 
 前: [9. homelabを読み解く](09_homelab.md) / [目次に戻る](README.md)
