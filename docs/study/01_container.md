@@ -175,7 +175,7 @@ Kubernetesは、これらを自動で行う。代わりに、覚えることが�
 
 ## homelabでは
 
-- blogのイメージも、nginxに静的ファイルを `COPY` しただけのもの。[blogのホスト設計](../design/blog.md#コンテナイメージ)のDockerfileを、もう読めるはず。
+- blogのイメージも、nginxに静的ファイルを `COPY` しただけのもの。[blogリポジトリのDockerfile](https://github.com/ktsu2i/blog/blob/main/Dockerfile)を、もう読めるはず。
 - タグにはコミットSHAを使い、`latest` は使わない。どの版が動いているかを、後から確実にたどるため。
 - MacのCPUはarm64、ミニPCはamd64。**CPUの種類が違うと、そのままでは動かない。** だからCIで両方のイメージを作っている。
 

@@ -6,7 +6,7 @@
 - PVC、PV、StorageClassの関係を説明できる。
 - 永続ボリュームとバックアップの違いが分かる。
 
-blogはデータを持たないので、今のhomelabにこの単元は要らない。Vaultwardenのような、**データを失うと困るアプリを置く前に**必ず学ぶ。
+blogはデータを持たないが、Vaultwardenは**失うと困るデータを持つ**。そのデータの守り方を、この単元で学ぶ。
 
 ## 考え方
 
@@ -178,7 +178,7 @@ kubectl delete -f cronjob.yaml
 ## homelabでは
 
 - blogとcloudflaredは、データを持たない。だから壊れても、作り直すだけで済む。
-- Vaultwardenを入れるときは、[設計](../design/architecture.md#パスワードマネージャーvaultwarden)のとおり、永続ボリュームに加えて、毎日家の外へ暗号化したバックアップを送る。
+- [Vaultwarden](../guide/vaultwarden.md#構成)は、永続ボリュームに加えて、毎日家の外へ暗号化したバックアップを送る。
 - SQLiteを使うアプリは、レプリカを1つにする。さらに、更新のときに新旧のPodが同時に書かないよう、Deploymentの `strategy` を `Recreate` にするのが安全。
 
 ## 確認問題

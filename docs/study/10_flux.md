@@ -377,7 +377,7 @@ flux trace deployment blog -n blog-production
 - GitHubやFluxが止まっても、blogは動き続ける。止まるのは、新しい変更の反映だけ。
 - stagingのタグは、Fluxが新しいイメージを見つけて `main` にコミットする（[自動化のしくみ](../design/blog.md#自動化のしくみ)）。Fluxが直接Podを変えるのではなく、**必ずGitを通す**。
 
-普段の操作は[Fluxの導入手順](../guide/flux.md#普段使うコマンド)にある。
+普段の操作は[日常の運用](../guide/operations.md#設定を変える)にある。
 
 ## 片付ける
 

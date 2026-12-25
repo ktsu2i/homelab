@@ -231,7 +231,7 @@ minikube start -p study
 ## homelabでは
 
 - 本番はミニPC1台が、頭脳と手足を兼ねる。だからミニPCが止まれば、すべて止まる。
-- 本番につなぐときは、[セットアップ手順](../guide/setup.md#4-k3sを入れる)で `~/.kube/homelab.yaml` を作り、`KUBECONFIG` で切り替える。k3sが作る接続情報のコンテキスト名は `default`。
+- 本番につなぐときは、`KUBECONFIG` を `~/.kube/homelab.yaml` に切り替える（[つなぐ](../guide/operations.md#つなぐ)）。k3sが作る接続情報のコンテキスト名は `default`。
 - この接続情報は、クラスタの管理者権限そのもの。だからGitに入れない。
 
 ## 確認問題
