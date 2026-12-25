@@ -6,4 +6,4 @@ resources:
   - ../base
 images:
   - name: ghcr.io/ktsu2i/blog
-    newTag: 104531cd6e154ea930448b393a195df1008545ef
+    newTag: 10-0cca5062edb17c682951c43d12cc2bd0cab69211
