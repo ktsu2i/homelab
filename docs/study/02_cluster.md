@@ -90,7 +90,7 @@ minikube start -p study --driver=docker --kubernetes-version=v1.37.0 --nodes=2 -
 | `--cni=calico` | Pod 同士をつなぐ部品。通信の制限（7）を確実に試せるよう、minikube の公式ドキュメントが案内する Calico にする |
 | `--addons` | 使用量の計測（6）と、本番と同じ方式のデータの置き場（8）を足す |
 
-`unset KUBECONFIG` は、練習用の接続情報が本番用のファイルに混ざるのを防ぐ。
+`unset KUBECONFIG` は、練習用の接続情報が本番用のファイルに混ざるのを防ぐ。新しいターミナルは本番につながるので、**練習で使うターミナルでは、開くたびに実行する。**
 
 ```sh
 kubectl wait --for=condition=Ready nodes --all --timeout=180s
@@ -230,8 +230,8 @@ minikube start -p study
 
 ## homelab では
 
-- 本番はミニ PC1 台が、頭脳と手足を兼ねる。だからミニ PC が止まれば、すべて止まる。
-- 本番につなぐときは、`KUBECONFIG` を `~/.kube/homelab.yaml` に切り替える（[つなぐ](../guide/operations.md#つなぐ)）。k3s が作る接続情報のコンテキスト名は `default`。
+- 本番はミニ PC 1台が、頭脳と手足を兼ねる。だからミニ PC が止まれば、すべて止まる。
+- 本番につなぐときは、新しいターミナルを開く（[つなぐ](../guide/operations.md#つなぐ)）。k3s が作る接続情報のコンテキスト名は `default`。
 - この接続情報は、クラスタの管理者権限そのもの。だから Git に入れない。
 
 ## 確認問題

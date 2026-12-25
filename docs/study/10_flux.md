@@ -59,7 +59,7 @@ Flux への指示も、マニフェストで書く。
 kubectl config current-context
 ```
 
-**`study` と出ることを確かめてから進む。** 本番の `KUBECONFIG` を設定したターミナルなら、`unset KUBECONFIG` するか、新しいターミナルを開く。
+**`study` と出ることを確かめてから進む。** `default` と出たら本番につながっているので、`unset KUBECONFIG` を実行する。
 
 Flux を入れる。CLI がなければ、先に `mise use -g flux2@2.10.2` を実行する。
 
@@ -362,7 +362,6 @@ flowchart LR
 次のコマンドは**見るだけ**なので、本番で実行してよい。練習用と混ざらないよう、新しいターミナルで行う。
 
 ```sh
-export KUBECONFIG=~/.kube/homelab.yaml
 flux get all
 flux tree kustomization flux-system
 flux trace deployment blog -n blog-production

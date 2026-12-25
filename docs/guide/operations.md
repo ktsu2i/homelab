@@ -9,7 +9,6 @@
 Mac の Tailscale をオンにする。自宅でも外でも同じ。
 
 ```sh
-export KUBECONFIG=~/.kube/homelab.yaml
 kubectl get nodes
 ssh <user>@homelab
 ```
