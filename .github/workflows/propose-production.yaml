@@ -24,6 +24,31 @@ jobs:
         with:
           ref: main
 
-      - run: .github/scripts/propose-production.sh
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Copy the staging tag to production
+        id: tag
+        run: |
+          production=$(yq -e '.images[0].newTag' apps/blog/production/kustomization.yaml)
+          staging=$(yq -e '.images[0].newTag' apps/blog/staging/kustomization.yaml)
+          staging="$staging" yq -i '.images[0].newTag = strenv(staging)' apps/blog/production/kustomization.yaml
+          sha=${staging##*-}
+          {
+            echo "short=${sha:0:7}"
+            echo "compare=${production##*-}...$sha"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        with:
+          branch: release/blog-production
+          delete-branch: true
+          add-paths: apps/blog/production/kustomization.yaml
+          author: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>
+          commit-message: "chore: release blog ${{ steps.tag.outputs.short }} to production"
+          title: "chore: release blog ${{ steps.tag.outputs.short }} to production"
+          body: |
+            本番のblogを、stagingと同じイメージに更新する。
+
+            - [ ] https://staging.ktsu2i.dev で表示を確認した
+
+            変更: https://github.com/ktsu2i/blog/compare/${{ steps.tag.outputs.compare }}
+
+            マージするとFluxが本番に反映する。マージ前にstagingが更新されると、このPRも新しいタグに変わる。
