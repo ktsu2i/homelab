@@ -1,16 +1,16 @@
-# 5. ConfigMapとSecret
+# 5. ConfigMap と Secret
 
 ## ゴール
 
 - 設定をイメージの外に出す理由を説明できる。
 - 環境変数とファイルの、2通りで値を渡せる。
-- Secretが「何を守り、何を守らないか」を説明できる。
+- Secret が「何を守り、何を守らないか」を説明できる。
 
 3と4の `hello`、`client` が動いている状態から始める。
 
 ## 考え方
 
-stagingと本番で設定が違うたびにイメージを作り直すと、**確認したものと本番で動くものが別物になる**。イメージは同じにして、違うところだけを外から渡す。
+staging と本番で設定が違うたびにイメージを作り直すと、**確認したものと本番で動くものが別物になる**。イメージは同じにして、違うところだけを外から渡す。
 
 | 種類 | 入れるもの |
 | --- | --- |
@@ -21,14 +21,14 @@ stagingと本番で設定が違うたびにイメージを作り直すと、**�
 
 | 渡し方 | 元の値を変えたとき |
 | --- | --- |
-| 環境変数 | 動いているPodには反映されない。Podの作り直しが要る |
+| 環境変数 | 動いている Pod には反映されない。Pod の作り直しが要る |
 | ファイル（ボリューム） | しばらくすると、ファイルの中身が変わる。アプリが読み直すかは別の話 |
 
 `subPath` という指定でファイルを1つだけ置いた場合は、ファイルでも自動では変わらない。
 
 ## 手を動かす
 
-### ConfigMapを作る
+### ConfigMap を作る
 
 ```yaml
 # configmap.yaml
@@ -42,9 +42,9 @@ data:
     <h1>Hello from ConfigMap</h1>
 ```
 
-`|` は、次の行からの改行をそのまま残すYAMLの書き方。
+`|` は、次の行からの改行をそのまま残す YAML の書き方。
 
-### Podに渡す
+### Pod に渡す
 
 ```yaml
 # config-demo.yaml
@@ -100,9 +100,9 @@ kubectl exec config-demo -- printenv GREETING
 kubectl exec config-demo -- curl -s localhost:8080
 ```
 
-環境変数は「こんにちは」のまま、ファイルだけが変わっている。Deploymentで環境変数の変更を反映するには、`kubectl rollout restart deployment/<名前>` でPodを作り直す。
+環境変数は「こんにちは」のまま、ファイルだけが変わっている。Deployment で環境変数の変更を反映するには、`kubectl rollout restart deployment/<名前>` で Pod を作り直す。
 
-### Secretを作る
+### Secret を作る
 
 本物の秘密は使わず、練習用の値で試す。
 
@@ -112,24 +112,24 @@ kubectl get secret demo-token -o yaml
 kubectl get secret demo-token -o jsonpath='{.data.token}' | base64 -d
 ```
 
-`-o yaml` で見える値は暗号ではない。**base64という、誰でも元に戻せる書き換え**にすぎない。3行目のように、すぐ読める。
+`-o yaml` で見える値は暗号ではない。**base64 という、誰でも元に戻せる書き換え**にすぎない。3行目のように、すぐ読める。
 
 本物の値を入れるときは、`--from-literal=token=本物の値` を使わない。シェルの履歴に残る。標準入力から渡せば残らない。
 
-## Secretは何を守るのか
+## Secret は何を守るのか
 
 | 場面 | 守られるか |
 | --- | --- |
-| マニフェストに書いてGitに入れる | **守られない。** base64は暗号ではない |
-| Secretを読む権限のある人が見る | 守られない。権限を絞るしかない |
-| Podを作れる人が、Podに読ませて見る | 守られない。同じ名前空間なら読める |
+| マニフェストに書いて Git に入れる | **守られない。** base64 は暗号ではない |
+| Secret を読む権限のある人が見る | 守られない。権限を絞るしかない |
+| Pod を作れる人が、Pod に読ませて見る | 守られない。同じ名前空間なら読める |
 | サーバーのディスクを覗かれる | 標準では守られない。保存時の暗号化を有効にすると守りが増える |
 
-ConfigMapと分ける意味は、アクセス権を別にでき、うっかり表示する事故を減らせることにある。
+ConfigMap と分ける意味は、アクセス権を別にでき、うっかり表示する事故を減らせることにある。
 
 ## 壊してみる
 
-存在しないSecretを参照する。
+存在しない Secret を参照する。
 
 ```yaml
 # missing-secret.yaml
@@ -157,7 +157,7 @@ kubectl get pod missing-secret
 kubectl describe pod missing-secret | grep -A 10 Events
 ```
 
-`CreateContainerConfigError` になり、足りないSecretの名前が出る。後から作ると、自動で動き出す。
+`CreateContainerConfigError` になり、足りない Secret の名前が出る。後から作ると、自動で動き出す。
 
 ```sh
 printf 'dummy' | kubectl create secret generic not-yet --from-file=token=/dev/stdin
@@ -173,25 +173,25 @@ kubectl delete configmap hello-config
 kubectl delete secret demo-token not-yet
 ```
 
-## homelabでは
+## homelab では
 
-- [cloudflared.yaml](../../apps/cloudflared/cloudflared.yaml)は、Secret `tunnel-token` を環境変数 `TUNNEL_TOKEN` として受け取る。登録を忘れると、いま見た `CreateContainerConfigError` になる。
-- [セットアップ手順](../guide/setup.md#6-インターネットから見えるようにする)では、クリップボードから標準入力で渡す。理由はこの単元のとおり。
-- 本番のk3sの設定には `secrets-encryption: true` を入れ、保存時に暗号化している。練習用のminikubeでは暗号化していないので、本物の秘密は入れない。
-- Secretが増えたら、暗号化したままGitに置けるSOPS + ageを使う予定。
+- [cloudflared.yaml](../../apps/cloudflared/cloudflared.yaml) は、Secret `tunnel-token` を環境変数 `TUNNEL_TOKEN` として受け取る。登録を忘れると、いま見た `CreateContainerConfigError` になる。
+- Tunnel のトークンは、クリップボードから標準入力で渡して登録する。理由はこの単元のとおり。
+- 本番の k3s の設定には `secrets-encryption: true` を入れ、保存時に暗号化している。練習用の minikube では暗号化していないので、本物の秘密は入れない。
+- Secret が増えたら、暗号化したまま Git に置ける SOPS + age を使う予定。
 
 ## 確認問題
 
-1. SecretのYAMLを、公開リポジトリに入れてよい？
-2. 環境変数で渡したConfigMapを変えたのに、アプリの動きが変わらない。なぜ？
-3. stagingと本番で、イメージを分けないほうがよい理由は？
+1. Secret の YAML を、公開リポジトリに入れてよい？
+2. 環境変数で渡した ConfigMap を変えたのに、アプリの動きが変わらない。なぜ？
+3. staging と本番で、イメージを分けないほうがよい理由は？
 
 <details>
 <summary>答え</summary>
 
-1. だめ。base64は誰でも戻せる。誤って入れたら、消すだけでなくトークンを作り直す。
+1. だめ。base64 は誰でも戻せる。誤って入れたら、消すだけでなくトークンを作り直す。
 2. 環境変数はコンテナの起動時に決まる。`kubectl rollout restart` で作り直す。
-3. stagingで確認したものと、本番で動くものが同じだと言えなくなるから。
+3. staging で確認したものと、本番で動くものが同じだと言えなくなるから。
 
 </details>
 
@@ -201,4 +201,4 @@ kubectl delete secret demo-token not-yet
 - [Secrets](https://kubernetes.io/docs/concepts/configuration/secret/)
 - [Good practices for Kubernetes Secrets](https://kubernetes.io/docs/concepts/security/secrets-good-practices/)
 
-前: [4. ServiceとDNS](04_service.md) / 次: [6. ヘルスチェックとデバッグ](06_debug.md)
+前: [4. Service と DNS](04_service.md) / 次: [6. ヘルスチェックとデバッグ](06_debug.md)

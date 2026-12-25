@@ -1,0 +1,126 @@
+# 日常の運用と障害対応
+
+最終更新: 2026-12-26
+
+コマンドは、書いていなければ Mac で、リポジトリの直下で実行する。`<user>` はミニ PC のユーザー名。
+
+## つなぐ
+
+Mac の Tailscale をオンにする。自宅でも外でも同じ。
+
+```sh
+kubectl get nodes
+ssh <user>@homelab
+```
+
+`homelab.yaml` はクラスタの管理者権限を持つ。**Git に入れない。**
+
+## 状態を見る
+
+```sh
+flux get kustomizations   # すべて READY True
+kubectl get pod -A        # Running か Completed
+kubectl top node
+kubectl top pod -A
+```
+
+月に1回は、[Vaultwarden のバックアップ](./vaultwarden.md#バックアップを確認する)も見る。
+
+## 設定を変える
+
+`main` にマージすると、Flux が自動で反映する。
+
+- 手で `kubectl apply` や `kubectl edit` をしても、Git の内容に戻される。
+- Git から消したものは、クラスタからも消える。ただし、`cloudflared` と `vaultwarden` の名前空間、Vaultwarden の永続ボリュームは残る。
+- アプリを足すときは、`apps/` にマニフェストを、`clusters/homelab/` に Flux の `Kustomization` を置く。
+
+| やりたいこと | コマンド |
+| --- | --- |
+| 待たずに反映する | `flux reconcile kustomization <名前> --with-source` |
+| 自動の反映を止める | `flux suspend kustomization <名前>` |
+| 再開する | `flux resume kustomization <名前>` |
+| 失敗の原因を見る | `flux events` と `flux logs --level=error` |
+
+`<名前>` は `blog-production`、`blog-staging`、`cloudflared`、`vaultwarden` のどれか。
+
+## blog をリリースする
+
+1. blog の PR をマージする。しばらくすると staging に反映される。
+2. `https://staging.ktsu2i.dev` で確認する。
+3. homelab に自動で作られた `chore: release blog ... to production` の PR をマージする。
+4. `https://ktsu2i.dev` で確認する。
+
+| やりたいこと | コマンド |
+| --- | --- |
+| イメージの自動更新の状態を見る | `flux get images all` |
+| 新しいイメージをすぐに探す | `flux reconcile image repository blog` |
+| staging の自動更新を止める | `flux suspend image update blog-staging` |
+| staging の自動更新を再開する | `flux resume image update blog-staging` |
+
+### 前の版に戻す
+
+- **本番:** リリースの PR を Revert してマージする。
+- **staging:** 自動更新を止めてから、`apps/blog/staging/kustomization.yaml` のタグを戻してマージする。
+
+## 更新する
+
+| 対象 | 方法 |
+| --- | --- |
+| Debian | セキュリティ更新は自動。`/var/run/reboot-required` があれば再起動する |
+| k3s | 下の手順 |
+| cloudflared | `apps/cloudflared/cloudflared.yaml` のタグを変えてマージする |
+| Vaultwarden | [Vaultwarden の運用](./vaultwarden.md#更新する) |
+
+### k3s
+
+[Vaultwarden のバックアップ](./vaultwarden.md#手でバックアップを取る)を取り、[リリースノート](https://github.com/k3s-io/k3s/releases)を読んでから行う。マイナーバージョンは1つずつ上げる。
+
+ミニ PC:
+
+```sh
+curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION=<新しい版> sh -
+sudo k3s kubectl get nodes
+```
+
+終わったら、`nodes/homelab/config.yaml` と [architecture.md](../design/architecture.md#使っているもの) の版も直す。
+
+## 再起動と停止
+
+ミニ PC:
+
+```sh
+sudo reboot      # 再起動
+sudo poweroff    # 停止
+```
+
+起動すれば、アプリは自動で復帰する。長く家を空ける前に、ミニ PC の電源と有線 LAN、Tailscale でつながることを確かめる。
+
+## 困ったとき
+
+| 症状 | 見るところ |
+| --- | --- |
+| `homelab` につながらない | Mac の Tailscale がオンか。[管理画面](https://login.tailscale.com/admin/machines)で `homelab` がオンラインか。自宅なら `ssh <user>@homelab.local` を試す |
+| `kubectl` で `k3s.yaml: permission denied` と出る | ミニ PC の中で実行している。Mac で実行する |
+| ノードが `Ready` にならない | ミニ PC で `sudo journalctl -u k3s -n 100` |
+| Pod が動かない | `kubectl -n <名前空間> describe pod` と `kubectl -n <名前空間> logs deploy/<名前>` |
+| blog が見られない | blog と cloudflared の Pod が `Ready` か。`kubectl -n cloudflared logs deploy/cloudflared` |
+| blog が502になる | blog の Pod が `Ready` か。[Tunnel の転送先](../design/blog.md#配信)が正しいか |
+| Pod が `CreateContainerConfigError` になる | [手で登録した Secret](../design/architecture.md#git-にない設定) があるか |
+| マージしても反映されない | `flux get sources git` と `flux get kustomizations` の `REVISION` と `MESSAGE` |
+| staging が更新されない | `flux get images all`。blog の CI が成功しているか |
+| Flux が GitHub の認証で失敗する | 下の手順でデプロイキーを作り直す |
+
+### Flux のデプロイキーを作り直す
+
+デプロイキーは、登録に使った `gh` のトークンを取り消すと無効になる。
+
+```sh
+kubectl -n flux-system delete secret flux-system
+GITHUB_TOKEN=$(gh auth token) flux bootstrap github \
+  --token-auth=false \
+  --owner=ktsu2i --repository=homelab --personal \
+  --branch=main --path=clusters/homelab \
+  --components-extra=image-reflector-controller,image-automation-controller \
+  --read-write-key
+git pull
+```
