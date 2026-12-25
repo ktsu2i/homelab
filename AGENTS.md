@@ -20,6 +20,7 @@
 
 - クラスタへの変更は Git を通す。`main` にマージすると Flux が反映する。
 - クラスタの外の設定は `infra/` の Terraform で変える。`main` にマージすると GitHub Actions が `apply` する。手元では `apply` しない。
+- 取り込みが済んだ `import` ブロックは消さず、`imports.tf` に残す。取り込んだ記録になるので、[Terraform の公式ドキュメント](https://developer.hashicorp.com/terraform/language/import/single-resource)が残すことを勧めている。
 - Secret の値、トークン、kubeconfig、Terraform の state と tfvars は Git に入れない。手で登録する設定を増やしたら、[Git にない設定](docs/design/architecture.md#git-にない設定)に足す。
 - `apps/blog/staging/kustomization.yaml` の `$imagepolicy` のコメントは消さない。
 - `clusters/homelab/flux-system/` は自動生成なので、手で直さない。
