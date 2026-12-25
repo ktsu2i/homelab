@@ -26,6 +26,7 @@ Kubernetesを知らない状態から始めて、**このリポジトリのマ�
 | 7 | [セキュリティ](7_security.md) | 権限と通信を必要な分だけに絞る | NetworkPolicy |
 | 8 | [ストレージ](8_storage.md) | Podが消えてもデータを残す | 将来のVaultwarden |
 | 9 | [homelabを読み解く](9_homelab.md) | このリポジトリを読み、変更を反映する | 全部 |
+| 10 | [FluxとGitOps](10_flux.md) | Gitの変更が自動で反映される仕組みを知り、止まったら調べる | 普段のデプロイ |
 
 [セットアップ手順](../guide/setup.md)は、4まで終えると大半の意味が分かる。5と6まで終えてから始めると、つまずいたときに自分で調べやすい。
 
@@ -55,6 +56,7 @@ flowchart TB
 | minikube | v1.39.0（dockerドライバー、containerd） |
 | Kubernetes（練習用クラスタ） | v1.37.0 |
 | kubectl | v1.38.0 |
+| Flux（10で使う） | v2.10.2 |
 
 ## 調べ方
 

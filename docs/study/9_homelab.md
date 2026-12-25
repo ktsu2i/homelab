@@ -129,7 +129,7 @@ flowchart LR
 
 この「Gitと実物を見比べて、差を埋める」作業は、2で学んだ調整ループと同じ形をしている。それを自動にするのが**GitOps**で、**Flux**や**Argo CD**が代表的な道具。
 
-homelabでは、手動の流れが一通り動いてからFluxを入れた（[導入手順](../guide/flux.md)）。先に手でやっておくと、Fluxが何を代わりにやっているのかが分かり、止まったときも自分で直せる。
+homelabでは、手動の流れが一通り動いてからFluxを入れた（[導入手順](../guide/flux.md)）。先に手でやっておくと、Fluxが何を代わりにやっているのかが分かり、止まったときも自分で直せる。詳しくは[10](10_flux.md)で学ぶ。
 
 ## 練習用クラスタと本番の違い
 
@@ -182,7 +182,7 @@ minikube delete -p study
 
 | きっかけ | 学ぶこと |
 | --- | --- |
-| 本番が動いた | [Flux: Get Started](https://fluxcd.io/flux/get-started/) |
+| 本番が動いた | [10. FluxとGitOps](10_flux.md) |
 | Secretが増えた | [Flux: SOPS](https://fluxcd.io/flux/guides/mozilla-sops/) |
 | 公開するアプリが増えた | [Gateway API](https://kubernetes.io/docs/concepts/services-networking/gateway/)、[K3s: Networking Services](https://docs.k3s.io/networking/networking-services) |
 | 使用量の推移を見たい | Prometheus、Grafana |
@@ -194,4 +194,4 @@ minikube delete -p study
 - [Declarative Management Using Kustomize](https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/)
 - [自宅にKubernetes環境を作ってみた（コドモン）](https://tech.codmon.com/entry/2026/12/18/090000): 近い構成の実例
 
-前: [8. ストレージ](8_storage.md) / [目次に戻る](README.md)
+前: [8. ストレージ](8_storage.md) / 次: [10. FluxとGitOps](10_flux.md)
