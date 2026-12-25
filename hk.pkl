@@ -1,0 +1,30 @@
+amends "package://github.com/jdx/hk/releases/download/v2.11.1/hk@2.11.1#/Config.pkl"
+import "package://github.com/jdx/hk/releases/download/v2.11.1/hk@2.11.1#/Builtins.pkl"
+
+local linters = new Mapping<String, Step> {
+  ["arbitre"] {
+    glob = List(".github/workflows/*.yaml", ".github/workflows/*.yml", ".github/workflows/actions.lock", ".github/dependabot.y*ml")
+    batch = true
+    diagnostic_format = "sarif"
+    check = "arbitre --format sarif {{files}}"
+    check_diff = "hk util sarif-diff -- arbitre --format sarif {{files}}"
+    fix = "arbitre --fix {{files}}"
+  }
+  ["zizmor"] = (Builtins.zizmor) {
+    fix = null
+  }
+  ["gh_actions_lock"] {
+    glob = List(".github/workflows/*.yaml", ".github/workflows/*.yml", ".github/workflows/actions.lock")
+    check = "gh actions-lock --verify-local"
+  }
+}
+
+hooks {
+  ["pre-commit"] {
+    fix = true
+    stash = "git"
+    steps = linters
+  }
+  ["check"] { steps = linters }
+  ["fix"] { fix = true; steps = linters }
+}
