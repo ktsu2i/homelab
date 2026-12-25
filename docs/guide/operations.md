@@ -43,6 +43,21 @@ kubectl top pod -A
 
 `<名前>` は `blog-production`、`blog-staging`、`cloudflared`、`vaultwarden` のどれか。
 
+## Cloudflare の設定を変える
+
+Terraform で管理しているものは、ダッシュボードでは変えない。`infra/cloudflare` で実行する。
+
+```sh
+read -rs CLOUDFLARE_API_TOKEN && export CLOUDFLARE_API_TOKEN   # トークンを貼り付けて Enter
+terraform init
+terraform plan -out=tfplan
+terraform apply tfplan
+```
+
+- `apply` の前に `plan` を読む。`destroy` や `must be replaced` が出たら止める。
+- `terraform.tfvars` は `terraform.tfvars.example` を写して作る。
+- state は Mac にだけある。**`terraform.tfstate`、`terraform.tfvars`、`tfplan` は Git に入れない。**
+
 ## blog をリリースする
 
 1. blog の PR をマージする。しばらくすると staging に反映される。
@@ -82,7 +97,7 @@ curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION=<新しい版> sh -
 sudo k3s kubectl get nodes
 ```
 
-終わったら、`nodes/homelab/config.yaml` と [architecture.md](../design/architecture.md#使っているもの) の版も直す。
+終わったら、`infra/nodes/homelab/config.yaml` と [architecture.md](../design/architecture.md#使っているもの) の版も直す。
 
 ## 再起動と停止
 

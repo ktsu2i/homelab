@@ -6,6 +6,7 @@
 
 - ミニ PC 1台で k3s を動かし、blog と Vaultwarden をホストする。
 - 設定はこのリポジトリに置き、`main` の内容を Flux がクラスタに反映する。
+- クラスタの外の設定は、`infra/` の Terraform で管理する。
 - ルーターのポートは開けない。公開は Cloudflare Tunnel、管理は Tailscale を使う。
 - 1台構成なので、ミニ PC、回線、電源のどれかが止まればサービスも止まる。これは受け入れる。
 
@@ -56,10 +57,11 @@ flowchart LR
 | blog の配信 | nginx |
 | イメージの置き場 | GHCR |
 | デプロイ | Flux |
+| クラスタの外の設定 | Terraform（今は Cloudflare R2 のバケットだけ） |
 | シークレット | `kubectl` で手動作成し、Git には入れない |
 | バックアップ | restic で暗号化して Cloudflare R2 へ |
 
-k3s の設定は [nodes/homelab/config.yaml](../../nodes/homelab/config.yaml)。ミニ PC の `/etc/rancher/k3s/config.yaml` に置く。
+k3s の設定は [infra/nodes/homelab/config.yaml](../../infra/nodes/homelab/config.yaml)。ミニ PC の `/etc/rancher/k3s/config.yaml` に置く。
 
 ## ネットワークとセキュリティ
 
@@ -92,7 +94,8 @@ NetworkPolicy で、Pod の通信を次のように絞る。
 | Secret `cloudflared/tunnel-token` | `token`: Tunnel のトークン |
 | Secret `vaultwarden/vaultwarden` | `domain`: Vaultwarden の URL |
 | Secret `vaultwarden/vaultwarden-backup` | `RESTIC_REPOSITORY`、`RESTIC_PASSWORD`、`AWS_ACCESS_KEY_ID`、`AWS_SECRET_ACCESS_KEY` |
-| Cloudflare | Tunnel の公開ホスト名、staging の Access、R2 のバケット `vaultwarden-backup` |
+| Cloudflare | Tunnel の公開ホスト名、staging の Access、R2 の API トークン、Terraform 用の API トークン |
+| Mac の `infra/cloudflare/` | `terraform.tfvars`、`terraform.tfstate` |
 | Tailscale | MagicDNS、HTTPS Certificates、キー期限の無効化、ミニ PC での `tailscale serve` |
 | ミニ PC の BIOS | 停電から復帰したときの自動起動 |
 
@@ -105,15 +108,19 @@ homelab/
 │   ├── cloudflared/
 │   └── vaultwarden/   # 本体、毎日のバックアップ、手で動かす復元用の Job
 ├── clusters/homelab/  # Flux に何を反映させるか
-├── docs/
-│   ├── design/        # 決まったことと、将来やること
-│   ├── guide/         # 運用
-│   └── study/         # Kubernetes の教材
-└── nodes/homelab/     # k3s の config.yaml
+├── infra/             # クラスタの土台と、クラスタの外のもの
+│   ├── cloudflare/    # Terraform
+│   └── nodes/homelab/ # k3s の config.yaml
+└── docs/
+    ├── design/        # 決まったことと、将来やること
+    ├── guide/         # 運用
+    └── study/         # Kubernetes の教材
 ```
 
 ## 将来やること
 
+- Cloudflare の Access、Tunnel、DNS も Terraform で管理する。
+- Terraform の state を、バックアップとは別の R2 バケットに移す。
 - 自宅の外からの死活監視を入れる。
 - Vaultwarden のバックアップが失敗したら通知する。
 - 本家 Bitwarden から Vaultwarden へ一本化する。

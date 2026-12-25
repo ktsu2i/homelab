@@ -19,7 +19,8 @@
 ## 設定の変更
 
 - クラスタへの変更は Git を通す。`main` にマージすると Flux が反映する。
-- Secret の値、トークン、kubeconfig は Git に入れない。手で登録する設定を増やしたら、[Git にない設定](docs/design/architecture.md#git-にない設定)に足す。
+- クラスタの外の設定は `infra/` の Terraform で変える。`terraform apply` は人が行う。
+- Secret の値、トークン、kubeconfig、Terraform の state と tfvars は Git に入れない。手で登録する設定を増やしたら、[Git にない設定](docs/design/architecture.md#git-にない設定)に足す。
 - `apps/blog/staging/kustomization.yaml` の `$imagepolicy` のコメントは消さない。
 - `clusters/homelab/flux-system/` は自動生成なので、手で直さない。
 
@@ -27,3 +28,4 @@
 
 - コミットメッセージと PR のタイトルは英語で、Conventional Commits に従う。PR の本文は日本語で書く。
 - GitHub Actions を変えたら `hk check --all` を通す。
+- Terraform を変えたら `terraform fmt -check -recursive infra` と、`infra/cloudflare` での `terraform validate` を通す。
