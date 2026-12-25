@@ -143,7 +143,7 @@ NetworkPolicyで通信を次のように絞っている。2026-12-24に手元の
 | --- | --- |
 | cloudflared → stagingと本番のblog | 許可 |
 | cloudflared → Cloudflare（7844、443） | 許可 |
-| cloudflared → 家のLANなどのプライベートアドレス | 遮断 |
+| cloudflared → 家のLANなどのプライベートアドレス、Tailscale（100.64.0.0/10） | 遮断 |
 | それ以外のPod → blog | 遮断 |
 | blog → 外部 | 遮断 |
 

@@ -1,0 +1,106 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: backup
+  namespace: vaultwarden
+spec:
+  schedule: "0 4 * * *"
+  timeZone: Asia/Tokyo
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 43200
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 3600
+      template:
+        metadata:
+          labels: { app: vaultwarden-backup }
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000
+            seccompProfile: { type: RuntimeDefault }
+          initContainers:
+            # Copy the live SQLite database safely, then everything else worth keeping
+            - name: snapshot
+              image: vaultwarden/server:1.38.0
+              command: [/bin/sh, -euc]
+              args:
+                - |
+                  rm -f /data/db_*.sqlite3
+                  /vaultwarden backup
+                  mv /data/db_*.sqlite3 /snapshot/db.sqlite3
+                  for f in /data/rsa_key* /data/config.json /data/attachments /data/sends; do
+                    if [ -e "$f" ]; then cp -R "$f" /snapshot/; fi
+                  done
+                  ls -l /snapshot
+              securityContext: &locked
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: [ALL] }
+              resources: &resources
+                requests: { cpu: 10m, memory: 64Mi }
+                limits: { memory: 512Mi }
+              volumeMounts:
+                - { name: data, mountPath: /data }
+                - { name: snapshot, mountPath: /snapshot }
+          containers:
+            - name: restic
+              image: restic/restic:0.20.0
+              command: [/bin/sh, -euc]
+              args:
+                - |
+                  # Exit code 10: the repository does not exist yet
+                  rc=0; restic cat config >/dev/null || rc=$?
+                  if [ "$rc" -eq 10 ]; then restic init; elif [ "$rc" -ne 0 ]; then exit "$rc"; fi
+                  restic unlock
+                  restic backup --host vaultwarden /snapshot
+                  restic forget --host vaultwarden --keep-daily 7 --keep-weekly 5 --keep-monthly 12 --prune
+                  restic check
+              envFrom:
+                - secretRef: { name: vaultwarden-backup }
+              env:
+                - { name: AWS_DEFAULT_REGION, value: auto }
+                - { name: RESTIC_CACHE_DIR, value: /tmp/cache }
+              securityContext: *locked
+              resources: *resources
+              volumeMounts:
+                - { name: snapshot, mountPath: /snapshot, readOnly: true }
+                - { name: tmp, mountPath: /tmp }
+          volumes:
+            - name: data
+              persistentVolumeClaim: { claimName: data }
+            - name: snapshot
+              emptyDir: {}
+            - name: tmp
+              emptyDir: {}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: backup
+  namespace: vaultwarden
+spec:
+  podSelector:
+    matchLabels: { app: vaultwarden-backup }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+    # R2 only needs the internet; keep the LAN and the tailnet out of reach
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16]
+      ports:
+        - { protocol: TCP, port: 443 }

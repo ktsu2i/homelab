@@ -27,7 +27,7 @@ flowchart LR
   G[GHCR] -->|イメージ取得| M
 ```
 
-クラスタで動かすアプリは、blogとcloudflaredの2つだけにする。ほかに、デプロイ用のFluxが常駐する。blogは本番用とstaging用を、名前空間を分けて動かす。stagingはCloudflare Accessで自分だけに見せる。
+クラスタで動かすアプリは、blog、cloudflared、Vaultwardenの3つだけにする。Vaultwardenは公開せず、Tailscale経由で自分だけが使う。ほかに、デプロイ用のFluxが常駐する。blogは本番用とstaging用を、名前空間を分けて動かす。stagingはCloudflare Accessで自分だけに見せる。
 
 ## ハードウェア
 
@@ -53,7 +53,7 @@ k3s serverの公式の最小要件は2コア・RAM 2GBなので、余裕があ�
 | blogの配信 | nginx | 静的ファイルを配るだけなので十分 |
 | イメージの置き場 | GHCR | GitHub Actionsから追加のパスワードなしで送れる |
 | デプロイ | Flux | `main` の内容を自動で反映する。クラスタからGitを見に行くので、APIを外に開けずに済む |
-| シークレット | `kubectl` で手動作成 | 今はTunnelのトークン1つだけ |
+| シークレット | `kubectl` で手動作成 | Tunnelのトークンと、Vaultwardenのバックアップ用だけ |
 
 ## k3sの設定
 
@@ -82,7 +82,7 @@ tls-san:
 - TailscaleはミニPCのOSに直接入れる。k3sが止まっていても、外からSSHで直せるようにするため。
 - ミニPCのTailscaleのキー期限は無効にする。外出中に期限が切れると、つながらなくなるため。
 - cloudflaredは、外向きのポート7844（TCP/UDP）でCloudflareにつなぐ。
-- NetworkPolicyで、cloudflaredから家のLANへの通信を遮断する。
+- NetworkPolicyで、cloudflaredから家のLANとTailscaleへの通信を遮断する。
 - SSHは鍵認証だけにする。
 - Debianのセキュリティ更新は自動で適用する。
 
@@ -99,7 +99,8 @@ homelab/
 │   │   ├── base/        # 共通のDeployment、Service、NetworkPolicy
 │   │   ├── staging/     # stagingの名前空間、イメージのタグ、バナー
 │   │   └── production/  # 本番の名前空間とイメージのタグ
-│   └── cloudflared/     # Namespace、Deployment、NetworkPolicy
+│   ├── cloudflared/     # Namespace、Deployment、NetworkPolicy
+│   └── vaultwarden/     # 本体、毎日のバックアップ、手で動かす復元用のJob
 ├── clusters/
 │   └── homelab/       # Fluxに何を反映させるか
 └── nodes/             # k3sのconfig.yaml
@@ -114,6 +115,7 @@ Dockerfileとイメージのビルドはblogリポジトリに置く。
 - 停電の後に自動で起動するよう、BIOSの電源復帰の設定を有効にする。
 - 本番の切り替えから約1か月は、Workersを切り戻し先として残す。その後は廃止し、停止中は復旧を待つ。
 - blogはデータを持たない。壊れたら、OSとk3sを入れ直してGitの設定を適用し、Tunnelのトークンを登録し直す。
+- Vaultwardenは消えて困るデータを持つ。R2のバックアップから[復元する](../guide/vaultwarden.md#復元する)。
 - トークンはパスワードマネージャーにも控える。
 
 ## 進め方
@@ -149,11 +151,11 @@ Pi 3 B+はRAMが1GBで、k3s serverの最小要件（2GB）に届かない。age
 
 ### パスワードマネージャー（Vaultwarden）
 
-- blogの本番切り替えが安定してから始める。まずテスト用のデータで試し、本家Bitwardenとしばらく併用してから移行する。
+- 手順は [vaultwarden.md](../guide/vaultwarden.md)。まずテスト用のデータで試し、本家Bitwardenとしばらく併用してから移行する。
 - blog用のTunnelでは公開しない。Tailscale経由だけで使い、HTTPSは `tailscale serve` で用意する。
 - データは標準のSQLiteをk3sの永続ボリュームに置く。レプリカは1つにする。
-- 毎日、暗号化したバックアップを家の外（R2など）に送る。移行の前に、復元できることを確認する。
-- 自分のアカウントを作ったら、新規登録を無効にする。
+- 毎日、resticで暗号化したバックアップをR2に送る。移行の前に、復元できることを確認する。
+- 新規登録は無効にしておき、自分のアカウントを作る間だけ開ける。
 - Tunnelのトークンやバックアップの復号鍵など、復旧に必要な情報はVaultwardenの外にも控える。
 
 ### ローカルLLM
@@ -170,7 +172,7 @@ Pi 3 B+はRAMが1GBで、k3s serverの最小要件（2GB）に届かない。age
 | NixOS | 設定をGitで管理できる点は方針に合うが、1台では利点が小さく、Kubernetesと同時に学ぶ負担が大きい。台数が増えるか、Nixを学びたくなったら再検討する |
 | Proxmox | 最初の1台には構成が複雑になる |
 | OpenResty | Luaで処理を挟む必要がない |
-| Argo CD | Web画面は便利だが、アプリが2つの1台構成には重い |
+| Argo CD | Web画面は便利だが、アプリが数個の1台構成には重い |
 
 ## 参考資料
 

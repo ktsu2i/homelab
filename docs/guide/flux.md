@@ -6,10 +6,10 @@ homelabの `main` にある設定を、Fluxが自動でクラスタに反映す�
 
 ## 仕組み
 
-- `clusters/homelab/` の `blog-staging.yaml`、`blog-production.yaml`、`cloudflared.yaml` が、`apps/` のどこを反映するかをFluxに伝える。
+- `clusters/homelab/` の `blog-staging.yaml`、`blog-production.yaml`、`cloudflared.yaml`、`vaultwarden.yaml` が、`apps/` のどこを反映するかをFluxに伝える。
 - `blog-image.yaml` が、新しいblogのイメージを探してstagingのタグを書き換えるようにFluxに伝える。
 - Fluxは約1分ごとにGitHubを見に行く。外からクラスタにつなぐ通信はないので、ポートは開けない。
-- Gitから消したものは、クラスタからも消える（`prune: true`）。ただし `cloudflared` の名前空間は、手で登録したトークンを守るため消さない。
+- Gitから消したものは、クラスタからも消える（`prune: true`）。ただし `cloudflared` と `vaultwarden` の名前空間、Vaultwardenの永続ボリュームは、手で登録したSecretやデータを守るため消さない。
 - 手で `kubectl apply` や `kubectl edit` をしても、Gitの内容に戻される。
 
 ここでの `Kustomization` はFluxのリソースで、`kustomization.yaml` とは別のもの。
@@ -51,7 +51,7 @@ flux get kustomizations
 kubectl get pod -A
 ```
 
-4つのKustomizationがすべて `READY True` なら成功。`https://ktsu2i.dev` と `https://staging.ktsu2i.dev` も開く。
+5つのKustomizationがすべて `READY True` なら成功。`vaultwarden` は、[Secretを登録する](./vaultwarden.md#3-secretを登録する)まで失敗したままになる。`https://ktsu2i.dev` と `https://staging.ktsu2i.dev` も開く。
 
 ## 4. 本番のPRを自動で作れるようにする
 
