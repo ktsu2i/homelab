@@ -6,7 +6,7 @@ resources:
   - ../base
 images:
   - name: ghcr.io/ktsu2i/blog
-    newTag: 104531cd6e154ea930448b393a195df1008545ef
+    newTag: 8344f083c6c59da095447bb3b39f0f329f2cdde0
 configMapGenerator:
   - name: blog-banner
     files: [banner.conf]
