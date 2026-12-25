@@ -45,18 +45,15 @@ kubectl top pod -A
 
 ## Cloudflare の設定を変える
 
-Terraform で管理しているものは、ダッシュボードでは変えない。`infra/cloudflare` で実行する。
+Terraform で管理しているものは、ダッシュボードでは変えない。
 
-```sh
-read -rs CLOUDFLARE_API_TOKEN && export CLOUDFLARE_API_TOKEN   # トークンを貼り付けて Enter
-terraform init
-terraform plan -out=tfplan
-terraform apply tfplan
-```
+1. `infra/cloudflare` を変えて PR を作る。
+2. GitHub Actions の `Terraform` の Summary で `plan` を読む。
+3. マージすると `apply` される。**マージが承認を兼ねる。**
 
-- `apply` の前に `plan` を読む。`destroy` や `must be replaced` が出たら止める。
-- `terraform.tfvars` は `terraform.tfvars.example` を写して作る。
-- state は Mac にだけある。**`terraform.tfstate`、`terraform.tfvars`、`tfplan` は Git に入れない。**
+- `main` で削除か作り直しを含む `plan` が出ると、`apply` の前に止まる。意図したものなら `gh workflow run terraform.yaml -f allow_destroy=true` で実行する。
+- `apply` が途中で失敗したら、原因を直して `gh workflow run terraform.yaml` で再実行する。
+- state には秘密の値が入ることがある。`homelab-tfstate` は公開しない。
 
 ## blog をリリースする
 

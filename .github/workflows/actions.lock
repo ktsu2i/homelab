@@ -10,6 +10,9 @@ workflows:
     '.github/workflows/propose-production.yaml':
         - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
         - 'peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03'
+    '.github/workflows/terraform.yaml':
+        - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
+        - 'jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01'
 dependencies:
     'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1':
         ref: 'v7.0.1'
