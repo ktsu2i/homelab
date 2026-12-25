@@ -93,7 +93,7 @@ homelab/
 ├── apps/
 │   ├── blog/
 │   │   ├── base/        # 共通のDeployment、Service、NetworkPolicy
-│   │   ├── staging/     # stagingの名前空間とイメージのタグ
+│   │   ├── staging/     # stagingの名前空間、イメージのタグ、バナー
 │   │   └── production/  # 本番の名前空間とイメージのタグ
 │   └── cloudflared/     # Namespace、Deployment、NetworkPolicy
 └── nodes/             # k3sのconfig.yaml
