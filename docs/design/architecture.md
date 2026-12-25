@@ -1,6 +1,6 @@
 # おうちKubernetes 全体設計
 
-最終更新: 2026-12-25
+最終更新: 2026-12-26
 
 ## 方針
 
@@ -49,6 +49,7 @@ k3s serverの公式の最小要件は2コア・RAM 2GBなので、余裕があ�
 | Kubernetes | k3s（stableチャネル、版は固定） | 1台でも軽く動き、後からノードを足せる |
 | データストア | SQLite（k3sの標準） | 1台なら十分。後から組み込みetcdに変換できる |
 | 外部公開 | Cloudflare Tunnel | ポート開放も固定IPも不要。`ktsu2i.dev` は既にCloudflareにある |
+| 外からの管理 | Tailscale | ポートを開けずに、外出先からSSHと `kubectl` を使える |
 | blogの配信 | nginx | 静的ファイルを配るだけなので十分 |
 | イメージの置き場 | GHCR | GitHub Actionsから追加のパスワードなしで送れる |
 | デプロイ | Flux | `main` の内容を自動で反映する。クラスタからGitを見に行くので、APIを外に開けずに済む |
@@ -69,6 +70,7 @@ tls-san:
 
 - cloudflaredからblogへ直接つなぐので、Traefikとservicelbは使わない。
 - `tls-san` は、Macから `homelab.local` という名前でつなぐため。IPアドレスが変わっても使える。
+- Tailscaleでは `homelab` という名前でつなぐ。kubeconfigの `tls-server-name` を `homelab.local` にして証明書を確認するので、`tls-san` には足さない。
 - 版は v1.37.4+k3s1（執筆時点のstable）に固定する。
 - 実際のファイルは [nodes/homelab/config.yaml](../../nodes/homelab/config.yaml)。
 
@@ -76,7 +78,9 @@ tls-san:
 
 - 有線でつなぎ、ルーターのDHCP予約でIPアドレスを固定する。
 - 家のLANは、k3sが内部で使う `10.42.0.0/16` と `10.43.0.0/16` に重ならないようにする。
-- LANから使うのは、SSH（TCP 22）とKubernetes API（TCP 6443）だけ。**どちらもインターネットには開けない。**
+- LANとTailscaleから使うのは、SSH（TCP 22）とKubernetes API（TCP 6443）だけ。**どちらもインターネットには開けない。**
+- TailscaleはミニPCのOSに直接入れる。k3sが止まっていても、外からSSHで直せるようにするため。
+- ミニPCのTailscaleのキー期限は無効にする。外出中に期限が切れると、つながらなくなるため。
 - cloudflaredは、外向きのポート7844（TCP/UDP）でCloudflareにつなぐ。
 - NetworkPolicyで、cloudflaredから家のLANへの通信を遮断する。
 - SSHは鍵認証だけにする。
@@ -140,7 +144,7 @@ Pi 3 B+はRAMが1GBで、k3s serverの最小要件（2GB）に届かない。age
 
 - 同じミニPCに、Home Assistantのコンテナを載せるのが第一候補。
 - 「アプリ」（旧アドオン）を使いたい場合や、k3sの不調から切り離したい場合は、Home Assistant OSを専用機かVMで動かす。
-- blog用のTunnelでは公開しない。外からはVPN経由で使う。
+- blog用のTunnelでは公開しない。外からはTailscale経由で使う。
 - 照明や鍵は、クラスタが止まっても手で操作できる製品を選ぶ。
 
 ### パスワードマネージャー（Vaultwarden）
@@ -175,3 +179,4 @@ Pi 3 B+はRAMが1GBで、k3s serverの最小要件（2GB）に届かない。age
 - [K3s: High Availability Embedded etcd](https://docs.k3s.io/datastore/ha-embedded)
 - [Cloudflare Tunnel: Kubernetes](https://developers.cloudflare.com/tunnel/deployment-guides/kubernetes/)
 - [Cloudflare Tunnel: Firewall](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/tunnel-with-firewall/)
+- [Tailscale: Key expiry](https://tailscale.com/docs/features/access-control/key-expiry)
