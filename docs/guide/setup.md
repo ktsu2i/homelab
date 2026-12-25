@@ -142,11 +142,47 @@ kubectl -n blog-staging port-forward svc/blog 8080:80
 4. `kubectl get nodes` とstagingの表示を確認する。
 5. 問題がなければ[本番の切り替え](../design/blog.md#本番の切り替え)に進む。
 
+## 9. 外から管理できるようにする（Tailscale）
+
+同じLANにいなくても、MacからSSHと `kubectl` を使えるようにする。4章まで終わっていればいつでもできる。**ミニPCを置いて出かけるなら、出発前に済ませる。**
+
+1. ミニPCに入れる。表示されたURLをブラウザで開いてログインする。
+
+   ```sh
+   curl -fsSL https://tailscale.com/install.sh | sh
+   sudo tailscale up
+   ```
+
+2. Macに入れる。アプリを起動してVPNの許可を出し、**同じアカウント**でログインする。
+
+   ```sh
+   brew install --cask tailscale-app
+   ```
+
+3. [管理画面](https://login.tailscale.com/admin/machines)で `homelab` のメニューを開き、**Disable key expiry** を選ぶ。
+4. Macで `kubectl` の接続先を変える。証明書は `homelab.local` の名前で確認するので、k3sの設定は変えなくてよい。
+
+   ```sh
+   export KUBECONFIG=~/.kube/homelab.yaml
+   kubectl config set-cluster default --server=https://homelab:6443 --tls-server-name=homelab.local
+   ```
+
+5. Macをスマホのテザリングにつなぎ、Tailscaleをオンにして、外からつながるか確かめる。
+
+   ```sh
+   ssh <user>@homelab true   # 初回はホスト鍵の確認が出る
+   kubectl get nodes         # Ready ならよい
+   ```
+
+以降の `kubectl` は、自宅でもMacのTailscaleをオンにして使う。出かける前に、ミニPCの電源と有線LAN、停電から復帰したときに自動で起動する設定（2章）も確かめる。
+
 ## 困ったとき
 
 | 症状 | 見るところ |
 | --- | --- |
 | `homelab.local` につながらない | MacとミニPCが同じルーターにつながっているか。ミニPCで `ip -4 addr` を見て、IPアドレスで試す |
+| `homelab` につながらない | MacのTailscaleがオンか。`homelab` が[管理画面](https://login.tailscale.com/admin/machines)でオンラインか。自宅なら `homelab.local` でSSHを試す |
+| `kubectl` で `k3s.yaml: permission denied` と出る | ミニPCの中で実行している。`exit` で抜けて、Macで実行する |
 | ノードが `Ready` にならない | ミニPCで `sudo journalctl -u k3s -n 100` |
 | Podが動かない | `kubectl -n <名前空間> describe pod` と `kubectl -n <名前空間> logs deploy/<名前>` |
 | cloudflaredが `CreateContainerConfigError` | Secretの `tunnel-token` が登録されているか |
@@ -156,3 +192,4 @@ kubectl -n blog-staging port-forward svc/blog 8080:80
 
 - [K3s: Quick-Start Guide](https://docs.k3s.io/quick-start)
 - [Cloudflare Tunnel: Kubernetes](https://developers.cloudflare.com/tunnel/deployment-guides/kubernetes/)
+- [Tailscale: Install on Linux](https://tailscale.com/docs/install/linux)
