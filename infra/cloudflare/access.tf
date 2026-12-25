@@ -6,6 +6,9 @@ resource "cloudflare_zero_trust_access_policy" "only_me" {
   include = [{
     email = { email = var.access_allowed_email }
   }]
+
+  # Cloudflare sets this on every policy; leaving it out shows up as a change
+  connection_rules = { rdp = {} }
 }
 
 resource "cloudflare_zero_trust_access_application" "blog_staging" {
