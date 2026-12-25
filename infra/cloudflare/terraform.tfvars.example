@@ -1,1 +1,2 @@
-account_id = "<Cloudflare account ID>"
+account_id           = "<Cloudflare account ID>"
+access_allowed_email = "<email address>"
