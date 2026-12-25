@@ -16,7 +16,7 @@
 ```mermaid
 flowchart LR
   G[blogリポジトリ] -->|GitHub Actions| R[GHCR]
-  H[homelabリポジトリ] -->|kubectl| K[k3s]
+  H[homelabリポジトリ] -->|Flux| K[k3s]
   R -->|イメージ取得| K
   V[閲覧者] --> C[Cloudflare] <-->|Tunnel| D[cloudflared] --> S[staging / nginx]
   D --> P[本番 / nginx]
@@ -110,22 +110,21 @@ flowchart LR
 
 1. blogのPRは、手元の `pnpm dev` とCIで確認してマージする。
 2. GitHub Actionsがイメージを作り、GHCRに送る。
-3. homelabの `apps/blog/staging` のタグを新しいコミットSHAに書き換え、`kubectl apply -k apps/blog/staging` で反映する。
+3. homelabの `apps/blog/staging` のタグを新しいコミットSHAに書き換え、`main` に入れる。Fluxが反映する。
 4. `staging.ktsu2i.dev` で確認する。
 5. homelabに、`apps/blog/production` のタグをstagingと同じ値にするPRを作る。
-6. マージし、手元の `main` を更新してから `kubectl apply -k apps/blog/production` で反映する。
+6. マージすると、Fluxが本番に反映する。
 
-前の版に戻すときは、5のPRをRevertして6を行う。
+反映の状況は `flux get kustomizations` で見る。前の版に戻すときは、5のPRをRevertしてマージする。Fluxの導入と操作は [flux.md](../guide/flux.md) を参照。
 
 `main` に未確認の変更を溜めると、急ぎの修正だけを先に出しにくくなる。マージしたら早めに確認して本番に出す。
 
 ### 後で自動化すること
 
-手動の流れが一通り動いたら、Fluxを入れる。
+stagingのタグの書き換えを、Fluxのイメージ自動更新に任せる。本番のタグは、今までどおりPRで変える。
 
-- **staging:** Fluxが新しいイメージを見つけ、homelabのタグを書き換えて反映する。
-- **本番:** タグの変更は今までどおりPRで行い、マージ後の反映だけを自動にする。
-- イメージのタグに、順番が分かる番号を足す。コミットSHAだけでは、Fluxがどれが最新か判断できない。
+- blogのCIで、イメージのタグに順番が分かる番号を足す。コミットSHAだけでは、Fluxがどれが最新か判断できない。
+- Fluxのデプロイキーに、homelabへの書き込み権限を付ける。
 
 GitHub Actionsから自宅へ直接デプロイはしない。Kubernetes APIを外部に開けることになるため。
 
