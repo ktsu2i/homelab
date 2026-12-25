@@ -1,6 +1,6 @@
 # blogのホスト設計
 
-最終更新: 2026-12-24
+最終更新: 2026-12-25
 
 全体の方針は [architecture.md](./architecture.md) を参照。
 
@@ -133,7 +133,7 @@ PRごとのプレビュー環境は作らない。必要になったら検討す
 
 ## マニフェスト
 
-- **blog:** [apps/blog](../../apps/blog)。stagingと本番は、名前空間とイメージのタグだけが違う。共通部分は `base` に置く。
+- **blog:** [apps/blog](../../apps/blog)。stagingと本番の違いは、名前空間、イメージのタグ、stagingのバナーだけ。共通部分は `base` に置く。バナーはイメージに含めず、stagingのnginxに足した設定（`banner.conf`）でHTMLに差し込む。
 - **cloudflared:** [apps/cloudflared](../../apps/cloudflared)。トークンはGitに入れず、Secretに手で登録する。
 
 NetworkPolicyで通信を次のように絞っている。2026-12-24に手元のDocker上のk3s v1.37.4+k3s1で、この制限が効くことを確かめた。

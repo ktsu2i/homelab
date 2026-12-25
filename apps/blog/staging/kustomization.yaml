@@ -7,3 +7,8 @@ resources:
 images:
   - name: ghcr.io/ktsu2i/blog
     newTag: 4df7211d3b62ef8a36847d22c6197e464095dcaa
+configMapGenerator:
+  - name: blog-banner
+    files: [banner.conf]
+patches:
+  - path: banner-patch.yaml
