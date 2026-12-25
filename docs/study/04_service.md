@@ -1,8 +1,8 @@
-# 4. ServiceとDNS
+# 4. Service と DNS
 
 ## ゴール
 
-- Podに直接つながず、Serviceを挟む理由を説明できる。
+- Pod に直接つながず、Service を挟む理由を説明できる。
 - クラスタの中の名前で、別のアプリにつなげる。
 - つながらないとき、どこで切れているかを調べられる。
 
@@ -12,18 +12,18 @@
 
 ### なぜ要るのか
 
-Podは作り直されるたびにIPアドレスが変わり、数も増減する。つなぐ側が、それを追いかけるのは無理がある。
+Pod は作り直されるたびに IP アドレスが変わり、数も増減する。つなぐ側が、それを追いかけるのは無理がある。
 
-**Service**は、変わらない名前とIPアドレスを持つ受付。セレクターに合うPodを探し、準備のできたPodへ通信を届ける。
+**Service** は、変わらない名前と IP アドレスを持つ受付。セレクターに合う Pod を探し、準備のできた Pod へ通信を届ける。
 
 ```mermaid
 flowchart LR
-  C[つなぎたいPod] -->|http://hello| S[Service hello<br/>名前とIPは不変]
+  C[つなぎたい Pod] -->|http://hello| S[Service hello<br/>名前と IP は不変]
   S --> P1[Pod]
   S --> P2[Pod]
 ```
 
-ServiceはDeploymentを知らない。見るのは**Podのラベルだけ**。
+Service は Deployment を知らない。見るのは **Pod のラベルだけ**。
 
 ### 3つのポート
 
@@ -31,21 +31,21 @@ ServiceはDeploymentを知らない。見るのは**Podのラベルだけ**。
 
 | 項目 | 意味 | この単元の値 |
 | --- | --- | --- |
-| Serviceの `port` | 受付の番号。つなぐ側が使う | 80 |
-| Serviceの `targetPort` | 届け先のPodの番号 | `http`（= 8080） |
-| Podの `containerPort` | コンテナが待ち受ける番号。名前を付けられる | 8080 |
+| Service の `port` | 受付の番号。つなぐ側が使う | 80 |
+| Service の `targetPort` | 届け先の Pod の番号 | `http`（= 8080） |
+| Pod の `containerPort` | コンテナが待ち受ける番号。名前を付けられる | 8080 |
 
-### Serviceの種類
+### Service の種類
 
-| 種類 | 届く範囲 | homelabで使うか |
+| 種類 | 届く範囲 | homelab で使うか |
 | --- | --- | --- |
 | ClusterIP（標準） | クラスタの中だけ | 使う |
-| NodePort | ノードのIPアドレスと、決まったポート | 使わない（練習で一度試す） |
+| NodePort | ノードの IP アドレスと、決まったポート | 使わない（練習で一度試す） |
 | LoadBalancer | 外部のロードバランサー経由 | 使わない |
 
 ## 手を動かす
 
-### Serviceを作る
+### Service を作る
 
 ```yaml
 # service.yaml
@@ -69,11 +69,11 @@ kubectl get endpointslices -l kubernetes.io/service-name=hello
 kubectl get pods -l app=hello -o wide
 ```
 
-**EndpointSlice**は、Serviceが見つけた届け先の一覧。PodのIPアドレスと一致しているはず。入れ替えの途中では、終わりかけのPodも一時的に載る。
+**EndpointSlice** は、Service が見つけた届け先の一覧。Pod の IP アドレスと一致しているはず。入れ替えの途中では、終わりかけの Pod も一時的に載る。
 
 ### 中からつなぐ
 
-ClusterIPはMacから直接は見えない。クラスタの中に、確認用のPodを置く。
+ClusterIP は Mac から直接は見えない。クラスタの中に、確認用の Pod を置く。
 
 ```sh
 kubectl run client --image=busybox:1.37 --command -- sleep infinity
@@ -83,23 +83,23 @@ kubectl exec client -- wget -qO- http://hello
 
 `http://hello` という名前だけでつながった。作った直後は `bad address` や `Connection refused` になることがあるので、数秒待ってやり直す。
 
-何度か呼ぶと、応答するPodが変わる。
+何度か呼ぶと、応答する Pod が変わる。
 
 ```sh
 for i in 1 2 3 4 5 6 7 8; do kubectl exec client -- wget -qO- http://hello/whoami; done
 ```
 
-振り分けは順番ではなく、ほぼランダム。同じPodが続くこともある。
+振り分けは順番ではなく、ほぼランダム。同じ Pod が続くこともある。
 
 ### 名前の仕組み
 
-Serviceを作ると、CoreDNSがその名前を引けるようにする。正式な名前は、次の形をしている。
+Service を作ると、CoreDNS がその名前を引けるようにする。正式な名前は、次の形をしている。
 
 ```text
 hello.default.svc.cluster.local
  │      │      └── ここは決まり文句
  │      └── 名前空間
- └── Serviceの名前
+ └── Service の名前
 ```
 
 ```sh
@@ -109,7 +109,7 @@ kubectl exec client -- cat /etc/resolv.conf
 
 同じ名前空間なら `hello` だけでよい。別の名前空間からは `hello.default` のように、名前空間まで書く。省略できるのは、`resolv.conf` の `search` の行が後ろを補うため。
 
-### Podが入れ替わっても届く
+### Pod が入れ替わっても届く
 
 ```sh
 kubectl rollout restart deployment/hello
@@ -119,28 +119,28 @@ kubectl get endpointslices -l kubernetes.io/service-name=hello
 kubectl exec client -- wget -T 3 -qO- http://hello/whoami
 ```
 
-PodのIPアドレスは変わったのに、同じ名前でつながる。
+Pod の IP アドレスは変わったのに、同じ名前でつながる。
 
-届け先の変更が各ノードに行き渡るまでには、少し時間がかかる。入れ替えの直後は、消えたPodに送られて `timed out` になることがあるので、数秒待ってからつなぐ。`-T 3` は「3秒で諦める」指定で、付けないと2分ほど待たされることがある。
+届け先の変更が各ノードに行き渡るまでには、少し時間がかかる。入れ替えの直後は、消えた Pod に送られて `timed out` になることがあるので、数秒待ってからつなぐ。`-T 3` は「3秒で諦める」指定で、付けないと2分ほど待たされることがある。
 
-### Macからつなぐ
+### Mac からつなぐ
 
 確認だけなら、3で使った `kubectl port-forward` で足りる。本番でも同じように使える。
 
-minikubeの入門記事では、NodePortと `minikube service` の組み合わせもよく使われる。違いを見ておく。
+minikube の入門記事では、NodePort と `minikube service` の組み合わせもよく使われる。違いを見ておく。
 
 ```sh
 kubectl expose deployment hello --name=hello-nodeport --type=NodePort --port=80 --target-port=http
 kubectl get service hello-nodeport
 ```
 
-`PORT(S)` の `80:3xxxx/TCP` は、「ノードの3xxxx番に来たら、Serviceの80番に届ける」という意味。Macではノードがコンテナの中にいて、ノードのIPアドレスに直接は届かない。`minikube service` が、代わりに通り道を作る。
+`PORT(S)` の `80:3xxxx/TCP` は、「ノードの 3xxxx 番に来たら、Service の80番に届ける」という意味。Mac ではノードがコンテナの中にいて、ノードの IP アドレスに直接は届かない。`minikube service` が、代わりに通り道を作る。
 
 ```sh
 minikube service hello-nodeport -p study --url
 ```
 
-表示された `http://127.0.0.1:<番号>` をブラウザーで開く。このコマンドを動かしている間だけつながる。Ctrl+Cで止めて、片付ける。
+表示された `http://127.0.0.1:<番号>` をブラウザーで開く。このコマンドを動かしている間だけつながる。Ctrl+C で止めて、片付ける。
 
 ```sh
 kubectl delete service hello-nodeport
@@ -157,7 +157,7 @@ kubectl get endpointslices -l kubernetes.io/service-name=hello
 kubectl exec client -- wget -T 3 -qO- http://hello
 ```
 
-届け先が `<unset>` になり、つながらない。**Podは正常で、エラーもどこにも出ない。** ありがちな間違いなので、「つながらなければEndpointSliceを見る」と覚える。
+届け先が `<unset>` になり、つながらない。**Pod は正常で、エラーもどこにも出ない。** ありがちな間違いなので、「つながらなければ EndpointSlice を見る」と覚える。
 
 ```sh
 kubectl apply -f service.yaml
@@ -167,9 +167,9 @@ kubectl apply -f service.yaml
 
 内側から外側へ、1段ずつ確かめる。
 
-1. Podは `Running` で、`READY` が `1/1` か → `kubectl get pods`
-2. Podに直接つながるか → `kubectl port-forward deployment/hello 8080:8080`
-3. Serviceは届け先を見つけているか → `kubectl get endpointslices`。準備のできていないPodも載るので、`kubectl describe endpointslices` で `Ready: true` かも見る
+1. Pod は `Running` で、`READY` が `1/1` か → `kubectl get pods`
+2. Pod に直接つながるか → `kubectl port-forward deployment/hello 8080:8080`
+3. Service は届け先を見つけているか → `kubectl get endpointslices`。準備のできていない Pod も載るので、`kubectl describe endpointslices` で `Ready: true` かも見る
 4. 名前でつながるか → `kubectl exec client -- wget -qO- http://hello`
 
 ## 外に公開するには
@@ -180,33 +180,33 @@ kubectl apply -f service.yaml
 | --- | --- |
 | NodePort / LoadBalancer | 自宅で使うなら、普通はルーターのポートを開ける必要がある |
 | Ingress | 1つの入口から、ホスト名やパスで振り分ける。以前からある仕組み |
-| Gateway API | Ingressの後継として勧められている仕組み |
-| Cloudflare Tunnel | 中から外へつなぎに行くので、ポートを開けなくてよい。**homelabはこれ** |
+| Gateway API | Ingress の後継として勧められている仕組み |
+| Cloudflare Tunnel | 中から外へつなぎに行くので、ポートを開けなくてよい。**homelab はこれ** |
 
 入門記事によく出る `ingress-nginx` は、2026年3月に開発が終わった。新しく採用しない。
 
-## homelabでは
+## homelab では
 
 ```text
 閲覧者 → Cloudflare ⇄ cloudflared（Pod）→ Service blog:80 → nginx（Pod）:8080
 ```
 
-- Tunnelの転送先 `http://blog.blog-staging.svc.cluster.local:80` は、「`blog-staging` 名前空間にある、`blog` というServiceの80番」という意味。
-- cloudflaredは別の名前空間にいるので、名前空間まで書く必要がある。
-- 公開するアプリが実質1つなので、IngressもGateway APIもまだ入れていない。
+- Tunnel の転送先 `http://blog.blog-staging.svc.cluster.local:80` は、「`blog-staging` 名前空間にある、`blog` という Service の80番」という意味。
+- cloudflared は別の名前空間にいるので、名前空間まで書く必要がある。
+- 公開するアプリが実質1つなので、Ingress も Gateway API もまだ入れていない。
 
 ## 確認問題
 
-1. Podは正常なのに、Service経由だとつながらない。最初に何を見る？
+1. Pod は正常なのに、Service 経由だとつながらない。最初に何を見る？
 2. `http://blog.blog-production.svc.cluster.local:80` を日本語で説明すると？
-3. Serviceの `port: 80` とPodの `8080` が違っても動くのはなぜ？
+3. Service の `port: 80` と Pod の `8080` が違っても動くのはなぜ？
 
 <details>
 <summary>答え</summary>
 
-1. EndpointSlice。空なら、セレクターとPodのラベルの不一致を疑う。
-2. `blog-production` 名前空間にある、`blog` というServiceの80番ポート。
-3. Serviceが80番で受け、`targetPort` に書かれたPodのポートへ届けるから。
+1. EndpointSlice。空なら、セレクターと Pod のラベルの不一致を疑う。
+2. `blog-production` 名前空間にある、`blog` という Service の80番ポート。
+3. Service が80番で受け、`targetPort` に書かれた Pod のポートへ届けるから。
 
 </details>
 
@@ -216,7 +216,7 @@ kubectl apply -f service.yaml
 - [DNS for Services and Pods](https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/)
 - [Debug Services](https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/)
 - [Ingress NGINX Retirement](https://kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/)
-- [minikube: Accessing apps](https://minikube.sigs.k8s.io/docs/handbook/accessing/): NodePortとLoadBalancerを手元で試す
-- [kube-proxyの仕組み（iximiuz Labs、英語）](https://labs.iximiuz.com/courses/kubelings-dbd840c8/module-04/kube-proxy-dataplane): Serviceの裏側まで知りたくなったら
+- [minikube: Accessing apps](https://minikube.sigs.k8s.io/docs/handbook/accessing/): NodePort と LoadBalancer を手元で試す
+- [kube-proxy の仕組み（iximiuz Labs、英語）](https://labs.iximiuz.com/courses/kubelings-dbd840c8/module-04/kube-proxy-dataplane): Service の裏側まで知りたくなったら
 
-前: [3. PodとDeployment](03_deployment.md) / 次: [5. ConfigMapとSecret](05_config.md)
+前: [3. Pod と Deployment](03_deployment.md) / 次: [5. ConfigMap と Secret](05_config.md)

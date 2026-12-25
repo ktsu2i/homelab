@@ -4,7 +4,7 @@
 
 - 「破られた後に被害を広げない」という考え方が分かる。
 - `securityContext` の各行の意味を説明できる。
-- NetworkPolicyで通信を絞り、効いているか確かめられる。
+- NetworkPolicy で通信を絞り、効いているか確かめられる。
 
 `hello` と `client` が動いている状態から始める。
 
@@ -15,8 +15,8 @@
 | 守る場所 | 防ぎたいこと | 使うもの |
 | --- | --- | --- |
 | コンテナの権限 | ノードの乗っ取り | securityContext |
-| Kubernetes APIの権限 | クラスタの操作 | ServiceAccount、RBAC |
-| 通信 | 他のアプリや、家のLANへの侵入 | NetworkPolicy |
+| Kubernetes API の権限 | クラスタの操作 | ServiceAccount、RBAC |
+| 通信 | 他のアプリや、家の LAN への侵入 | NetworkPolicy |
 
 ## コンテナの権限を絞る
 
@@ -86,9 +86,9 @@ spec:
 | `seccompProfile` | 危険なシステムコールを塞ぐ、標準の設定を使う |
 | `allowPrivilegeEscalation: false` | 起動した後に権限を増やせなくする |
 | `readOnlyRootFilesystem` | 中のファイルを書き換えられなくする |
-| `capabilities: drop: [ALL]` | rootの権限を細かく分けたものを、すべて外す |
+| `capabilities: drop: [ALL]` | root の権限を細かく分けたものを、すべて外す |
 
-nginxは `/tmp` に一時ファイルを書くので、そこだけ `emptyDir`（空の一時フォルダ）を用意する。
+nginx は `/tmp` に一時ファイルを書くので、そこだけ `emptyDir`（空の一時フォルダ）を用意する。
 
 ```sh
 kubectl apply -f deployment.yaml
@@ -100,7 +100,7 @@ kubectl exec deployment/hello -- touch /tmp/ok
 
 3つ目は `Read-only file system` で失敗し、4つ目は成功する。
 
-Kubernetesには、推奨度を3段階にまとめた**Pod Security Standards**がある。一番厳しい `restricted` に合っているか、実際には変更せずに確かめる。
+Kubernetes には、推奨度を3段階にまとめた **Pod Security Standards** がある。一番厳しい `restricted` に合っているか、実際には変更せずに確かめる。
 
 ```sh
 kubectl label --dry-run=server --overwrite namespace default pod-security.kubernetes.io/enforce=restricted
@@ -108,19 +108,19 @@ kubectl label --dry-run=server --overwrite namespace default pod-security.kubern
 
 警告に出るのは、絞っていない `client` のほう。`hello` は出てこない。
 
-## Kubernetes APIの権限を絞る
+## Kubernetes API の権限を絞る
 
-Podは**ServiceAccount**という身分を持ち、何もしなければ、APIに名乗るためのトークンが中に置かれる。
+Pod は **ServiceAccount** という身分を持ち、何もしなければ、API に名乗るためのトークンが中に置かれる。
 
 ```sh
 kubectl exec client -- ls /var/run/secrets/kubernetes.io/serviceaccount
 ```
 
-何ができるかは**RBAC**で決まる。
+何ができるかは **RBAC** で決まる。
 
 | 種類 | 意味 |
 | --- | --- |
-| Role / ClusterRole | 「Podを見てよい」などの権限のまとまり。前者は名前空間の中だけ |
+| Role / ClusterRole | 「Pod を見てよい」などの権限のまとまり。前者は名前空間の中だけ |
 | RoleBinding / ClusterRoleBinding | その権限を、誰に渡すか |
 
 `can-i` で、できるかどうかを調べられる。
@@ -130,29 +130,29 @@ kubectl auth can-i delete pods
 kubectl auth can-i list secrets --as=system:serviceaccount:default:default
 ```
 
-自分は `yes`、Podの標準の身分は `no` になる。APIを使わないアプリには、トークンも渡さない。それが `automountServiceAccountToken: false`。
+自分は `yes`、Pod の標準の身分は `no` になる。API を使わないアプリには、トークンも渡さない。それが `automountServiceAccountToken: false`。
 
 ## 通信を絞る
 
 ### 3つの規則
 
-標準では、**クラスタ内のどのPodからどのPodへも通信できる**。NetworkPolicyは、次の規則で効く。
+標準では、**クラスタ内のどの Pod からどの Pod へも通信できる**。NetworkPolicy は、次の規則で効く。
 
-1. どのポリシーにも選ばれていないPodは、すべて許可。
-2. 選ばれたPodは、その方向（受信のIngress、送信のEgress）について、**書かれたもの以外すべて拒否**。
+1. どのポリシーにも選ばれていない Pod は、すべて許可。
+2. 選ばれた Pod は、その方向（受信の Ingress、送信の Egress）について、**書かれたもの以外すべて拒否**。
 3. 複数のポリシーは足し算。「拒否」を書く方法はない。
 
-ここでの `Ingress` は「受信」の意味で、4で出てきた公開の仕組みのIngressとは別物。
+ここでの `Ingress` は「受信」の意味で、4で出てきた公開の仕組みの Ingress とは別物。
 
 ### 試す
 
-NetworkPolicyを実際に効かせるのは、Pod同士をつなぐ部品（CNI）。対応していないと、**書いてもエラーにならず、黙って無視される**。minikubeの公式ドキュメントは、標準の部品（kindnet）を非対応としてCalicoを案内しているので、2で `--cni=calico` を付けた。動いているか確かめる。
+NetworkPolicy を実際に効かせるのは、Pod 同士をつなぐ部品（CNI）。対応していないと、**書いてもエラーにならず、黙って無視される**。minikube の公式ドキュメントは、標準の部品（kindnet）を非対応として Calico を案内しているので、2で `--cni=calico` を付けた。動いているか確かめる。
 
 ```sh
 kubectl -n kube-system rollout status daemonset/calico-node
 ```
 
-`not found` なら、`--cni=calico` なしで作っている。後から替えるより、[2の手順](02_cluster.md#クラスタを作る)で作り直すほうが早い。なお、minikube v1.39.0で試すと、標準の部品でも受信の制限は効いた。公式の説明と実物がずれることもあるので、**効いているかは自分で通信を試して確かめる**。
+`not found` なら、`--cni=calico` なしで作っている。後から替えるより、[2の手順](02_cluster.md#クラスタを作る)で作り直すほうが早い。なお、minikube v1.39.0 で試すと、標準の部品でも受信の制限は効いた。公式の説明と実物がずれることもあるので、**効いているかは自分で通信を試して確かめる**。
 
 まず、誰からでも届くことを確認する。
 
@@ -160,7 +160,7 @@ kubectl -n kube-system rollout status daemonset/calico-node
 kubectl exec client -- wget -T 3 -qO- http://hello
 ```
 
-`access: granted` のラベルを持つPodだけに許可する。
+`access: granted` のラベルを持つ Pod だけに許可する。
 
 ```yaml
 # networkpolicy.yaml
@@ -184,7 +184,7 @@ spec:
 ```
 
 - `podSelector` は、守りたい相手。
-- `port` は、Serviceの80ではなく**Podの8080**を書く。
+- `port` は、Service の80ではなく **Pod の8080**を書く。
 - `Egress` を挙げたのに `egress` の中身がないので、`hello` からの送信はすべて拒否になる。
 
 ```sh
@@ -207,7 +207,7 @@ kubectl exec client -- wget -T 3 -qO- http://hello
 kubectl exec deployment/hello -- timeout 5 nslookup kubernetes.default.svc.cluster.local
 ```
 
-失敗する。DNSへの問い合わせも、送信の一つだから。**送信を絞ったら、必要なPodにはDNS（53番）を許可する。** 忘れると「名前だけ引けない」という分かりにくい故障になる。
+失敗する。DNS への問い合わせも、送信の一つだから。**送信を絞ったら、必要な Pod には DNS（53番）を許可する。** 忘れると「名前だけ引けない」という分かりにくい故障になる。
 
 ## 壊してみる
 
@@ -225,9 +225,9 @@ kubectl exec deployment/hello -- timeout 5 nslookup kubernetes.default.svc.clust
     - podSelector: { matchLabels: { app: web } }
 ```
 
-Bは、思ったより広く許可してしまう。YAMLとしてはどちらも正しいので、エラーは出ない。**ポリシーは、許可したい通信と拒否したい通信の両方を、実際に試して確かめる。**
+B は、思ったより広く許可してしまう。YAML としてはどちらも正しいので、エラーは出ない。**ポリシーは、許可したい通信と拒否したい通信の両方を、実際に試して確かめる。**
 
-`kubectl port-forward` で確かめてはいけない。ノードの側からPodに入るため、ポリシーで拒否していても通る。
+`kubectl port-forward` で確かめてはいけない。ノードの側から Pod に入るため、ポリシーで拒否していても通る。
 
 片付ける。
 
@@ -236,18 +236,18 @@ kubectl delete -f networkpolicy.yaml
 kubectl label pod client access-
 ```
 
-## homelabでは
+## homelab では
 
-[blog.yaml](../../apps/blog/base/blog.yaml)と[cloudflared.yaml](../../apps/cloudflared/cloudflared.yaml)は、この単元の内容でできている。
+[blog.yaml](../../apps/blog/base/blog.yaml) と [cloudflared.yaml](../../apps/cloudflared/cloudflared.yaml) は、この単元の内容でできている。
 
-- blogの `podSelector: {}` は「この名前空間のすべてのPod」。受信はcloudflaredの名前空間からだけ、送信はすべて拒否。
-- cloudflaredの送信は、DNS、blogの8080番、Cloudflareへのポートだけを許可する。
-- `except` に家のLANで使われるアドレスを書き、**cloudflaredが破られても、家の中の機器には届かない**ようにしている。
-- 本番のk3sは、NetworkPolicyを効かせる部品を標準で持っている。Calicoを足す必要はない。
+- blog の `podSelector: {}` は「この名前空間のすべての Pod」。受信は cloudflared の名前空間からだけ、送信はすべて拒否。
+- cloudflared の送信は、DNS、blog の8080番、Cloudflare へのポートだけを許可する。
+- `except` に家の LAN で使われるアドレスを書き、**cloudflared が破られても、家の中の機器には届かない**ようにしている。
+- 本番の k3s は、NetworkPolicy を効かせる部品を標準で持っている。Calico を足す必要はない。
 
 ## 確認問題
 
-1. NetworkPolicyが1つもない名前空間の通信は、どうなっている？
+1. NetworkPolicy が1つもない名前空間の通信は、どうなっている？
 2. 送信を絞ったら、名前でつながらなくなった。何を忘れた？
 3. `readOnlyRootFilesystem` を付けたら起動しなくなった。どう直す？
 
@@ -255,7 +255,7 @@ kubectl label pod client access-
 <summary>答え</summary>
 
 1. すべて許可されている。
-2. DNS（UDPとTCPの53番）への送信の許可。
+2. DNS（UDP と TCP の53番）への送信の許可。
 3. ログで書き込もうとした場所を調べ、そこだけに `emptyDir` をマウントする。
 
 </details>
