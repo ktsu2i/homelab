@@ -1,6 +1,6 @@
 # おうちKubernetes 全体設計
 
-最終更新: 2026-12-24
+最終更新: 2026-12-25
 
 ## 方針
 
@@ -12,7 +12,7 @@
 - Cloudflare Workersでの配信は、本番の切り替えが安定したらやめる。
 - 手持ちのRaspberry Pi 3 B+は、当面使わない。
 
-blogの配信設定と移行手順は [blog.md](./blog.md)、ミニPCの作業手順は [setup.md](../guide/setup.md) に分けた。
+blogの配信設定と移行手順は [blog.md](./blog.md)、ミニPCの作業手順は [setup.md](../guide/setup.md)、Fluxの導入手順は [flux.md](../guide/flux.md) に分けた。
 
 ## 構成
 
@@ -27,7 +27,7 @@ flowchart LR
   G[GHCR] -->|イメージ取得| M
 ```
 
-クラスタで動かすアプリは、blogとcloudflaredの2つだけにする。blogは本番用とstaging用を、名前空間を分けて動かす。stagingはCloudflare Accessで自分だけに見せる。
+クラスタで動かすアプリは、blogとcloudflaredの2つだけにする。ほかに、デプロイ用のFluxが常駐する。blogは本番用とstaging用を、名前空間を分けて動かす。stagingはCloudflare Accessで自分だけに見せる。
 
 ## ハードウェア
 
@@ -51,7 +51,7 @@ k3s serverの公式の最小要件は2コア・RAM 2GBなので、余裕があ�
 | 外部公開 | Cloudflare Tunnel | ポート開放も固定IPも不要。`ktsu2i.dev` は既にCloudflareにある |
 | blogの配信 | nginx | 静的ファイルを配るだけなので十分 |
 | イメージの置き場 | GHCR | GitHub Actionsから追加のパスワードなしで送れる |
-| デプロイ | 手元のMacから `kubectl apply -k` | 常駐するものを増やさずに始められる |
+| デプロイ | Flux | `main` の内容を自動で反映する。クラスタからGitを見に行くので、APIを外に開けずに済む |
 | シークレット | `kubectl` で手動作成 | 今はTunnelのトークン1つだけ |
 
 ## k3sの設定
@@ -96,6 +96,8 @@ homelab/
 │   │   ├── staging/     # stagingの名前空間、イメージのタグ、バナー
 │   │   └── production/  # 本番の名前空間とイメージのタグ
 │   └── cloudflared/     # Namespace、Deployment、NetworkPolicy
+├── clusters/
+│   └── homelab/       # Fluxに何を反映させるか
 └── nodes/             # k3sのconfig.yaml
 ```
 
@@ -127,7 +129,7 @@ Dockerfileとイメージのビルドはblogリポジトリに置く。
 | きっかけ | 足すもの |
 | --- | --- |
 | 公開するアプリが2つ以上になった | Traefik（アクセスの振り分け） |
-| 手動の流れが一通り動いた | Flux（stagingへの自動反映と、Gitの内容の自動適用） |
+| stagingのタグの書き換えが面倒になった | Fluxのイメージ自動更新（[詳細](./blog.md#後で自動化すること)） |
 | シークレットが増えた | SOPS + age（暗号化してGitに置く） |
 | 消えて困るデータを持った | クラスタの外へのバックアップと、復元の確認 |
 | 2台目のノードが欲しくなった | Raspberry Pi 3 B+をagentとして追加、またはミニPCを追加 |
@@ -165,6 +167,7 @@ Pi 3 B+はRAMが1GBで、k3s serverの最小要件（2GB）に届かない。age
 | NixOS | 設定をGitで管理できる点は方針に合うが、1台では利点が小さく、Kubernetesと同時に学ぶ負担が大きい。台数が増えるか、Nixを学びたくなったら再検討する |
 | Proxmox | 最初の1台には構成が複雑になる |
 | OpenResty | Luaで処理を挟む必要がない |
+| Argo CD | Web画面は便利だが、アプリが2つの1台構成には重い |
 
 ## 参考資料
 
