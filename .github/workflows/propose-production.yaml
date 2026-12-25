@@ -8,13 +8,17 @@ on:
 
 permissions: {}
 
+defaults:
+  run:
+    shell: bash
+
 concurrency:
   group: ${{ github.workflow }}
 
 jobs:
   propose:
     name: Open or update the production PR
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     permissions:
       contents: write
       pull-requests: write
@@ -23,6 +27,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
+          persist-credentials: false
 
       - name: Copy the staging tag to production
         id: tag
@@ -36,6 +41,7 @@ jobs:
             echo "compare=${production##*-}...$sha"
           } >> "$GITHUB_OUTPUT"
 
+      # arbitre ignore=superfluous-actions
       - uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
         with:
           branch: release/blog-production
