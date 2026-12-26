@@ -53,6 +53,7 @@ Terraform で管理しているものは、ダッシュボードでは変えな�
 
 - `main` で削除か作り直しを含む `plan` が出ると、`apply` の前に止まる。意図したものなら `gh workflow run terraform.yaml -f allow_destroy=true` で実行する。
 - `apply` が途中で失敗したら、原因を直して `gh workflow run terraform.yaml` で再実行する。
+- `plan` に出る自宅の IP アドレス（`origin_ip`）は、ログと Summary で伏せる。
 - state には秘密の値が入ることがある。`homelab-tfstate` は公開しない。
 
 ## blog をリリースする
