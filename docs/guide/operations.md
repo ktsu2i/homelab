@@ -43,6 +43,34 @@ kubectl top pod -A
 
 `<名前>` は `blog-production`、`blog-staging`、`cloudflared`、`vaultwarden` のどれか。
 
+## Secret を変える
+
+値は SOPS で暗号化して Git に置く。編集には、Mac にある age の秘密鍵を使う。
+
+```sh
+mise exec -- sops edit apps/cloudflared/tunnel-token.sops.yaml
+```
+
+エディタには復号した値が出る。保存すると暗号化されるので、PR にしてマージする。環境変数は Pod の起動時に決まるため、反映されたら使っている Pod を作り直す。
+
+```sh
+kubectl -n cloudflared rollout restart deploy/cloudflared
+kubectl -n vaultwarden rollout restart deploy/vaultwarden
+```
+
+バックアップ用の Secret は、次のバックアップから使われるので、作り直しはいらない。
+
+Secret を足すときは、`mise exec -- sops edit apps/<アプリ>/<名前>.sops.yaml` で作り、`kustomization.yaml` の `resources` に足す。アプリの Flux の `Kustomization` に `decryption` がなければ、それも足す。
+
+### age の秘密鍵を登録する
+
+ミニ PC を作り直したときは、Flux がアプリを反映する前に登録する。
+
+```sh
+kubectl -n flux-system create secret generic sops-age \
+  --from-file=age.agekey="$HOME/Library/Application Support/sops/age/keys.txt"
+```
+
 ## Cloudflare の設定を変える
 
 Terraform で管理しているものは、ダッシュボードでは変えない。
@@ -118,7 +146,7 @@ sudo poweroff    # 停止
 | Pod が動かない | `kubectl -n <名前空間> describe pod` と `kubectl -n <名前空間> logs deploy/<名前>` |
 | blog が見られない | blog と cloudflared の Pod が `Ready` か。`kubectl -n cloudflared logs deploy/cloudflared` |
 | blog が502になる | blog の Pod が `Ready` か。[Tunnel の転送先](../design/blog.md#配信)が正しいか |
-| Pod が `CreateContainerConfigError` になる | [手で登録した Secret](../design/architecture.md#git-にない設定) があるか |
+| Pod が `CreateContainerConfigError` になる | [Secret](../design/architecture.md#シークレット) があるか。`flux get kustomizations` に復号の失敗が出ていないか |
 | マージしても反映されない | `flux get sources git` と `flux get kustomizations` の `REVISION` と `MESSAGE` |
 | staging が更新されない | `flux get images all`。blog の CI が成功しているか |
 | Flux が GitHub の認証で失敗する | 下の手順でデプロイキーを作り直す |

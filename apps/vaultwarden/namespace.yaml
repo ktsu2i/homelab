@@ -3,5 +3,5 @@ kind: Namespace
 metadata:
   name: vaultwarden
   annotations:
-    # Deleting the namespace would also delete the vault data and the hand-made Secrets
+    # Deleting the namespace would also delete the vault data and its Secrets
     kustomize.toolkit.fluxcd.io/prune: disabled

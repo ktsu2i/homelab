@@ -175,10 +175,9 @@ kubectl delete secret demo-token not-yet
 
 ## homelab では
 
-- [cloudflared.yaml](../../apps/cloudflared/cloudflared.yaml) は、Secret `tunnel-token` を環境変数 `TUNNEL_TOKEN` として受け取る。登録を忘れると、いま見た `CreateContainerConfigError` になる。
-- Tunnel のトークンは、クリップボードから標準入力で渡して登録する。理由はこの単元のとおり。
+- [cloudflared.yaml](../../apps/cloudflared/cloudflared.yaml) は、Secret `tunnel-token` を環境変数 `TUNNEL_TOKEN` として受け取る。Secret がないと、いま見た `CreateContainerConfigError` になる。
+- Secret の値は SOPS + age で暗号化して Git に置き、Flux がクラスタの中で復号する。base64 と違い、age の秘密鍵がなければ戻せない。
 - 本番の k3s の設定には `secrets-encryption: true` を入れ、保存時に暗号化している。練習用の minikube では暗号化していないので、本物の秘密は入れない。
-- Secret が増えたら、暗号化したまま Git に置ける SOPS + age を使う予定。
 
 ## 確認問題
 
@@ -189,7 +188,7 @@ kubectl delete secret demo-token not-yet
 <details>
 <summary>答え</summary>
 
-1. だめ。base64 は誰でも戻せる。誤って入れたら、消すだけでなくトークンを作り直す。
+1. そのままではだめ。base64 は誰でも戻せる。SOPS などで暗号化してから入れる。誤って入れたら、消すだけでなくトークンを作り直す。
 2. 環境変数はコンテナの起動時に決まる。`kubectl rollout restart` で作り直す。
 3. staging で確認したものと、本番で動くものが同じだと言えなくなるから。
 
