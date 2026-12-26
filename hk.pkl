@@ -26,6 +26,16 @@ local linters = new Mapping<String, Step> {
   ["betterleaks"] = (Builtins.betterleaks) {
     check = "betterleaks filesystem --redact --no-banner {{files}}"
   }
+  ["terraform_fmt"] {
+    glob = List("infra/**/*.tf")
+    check = "terraform fmt -check -diff {{files}}"
+    fix = "terraform fmt {{files}}"
+  }
+  // TFLint checks a whole directory, not single files
+  ["tflint"] {
+    glob = List("infra/cloudflare/*.tf", "infra/cloudflare/.tflint.hcl")
+    check = "tflint --chdir=infra/cloudflare"
+  }
 }
 
 hooks {
