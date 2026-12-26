@@ -30,4 +30,4 @@
 
 - コミットメッセージと PR のタイトルは英語で、Conventional Commits に従う。PR の本文は日本語で書く。
 - GitHub Actions を変えたら `hk check --all` を通す。
-- Terraform を変えたら `terraform fmt -check -recursive infra` と、`infra/cloudflare` での `terraform validate` を通す。
+- Terraform を変えたら `hk check --all`（`terraform fmt` と TFLint を含む）と、`infra/cloudflare` での `terraform validate` を通す。

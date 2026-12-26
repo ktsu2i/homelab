@@ -50,14 +50,17 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Terraform (mise.toml)
+      - name: Set up Terraform and TFLint (mise.toml)
         uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.12.3
-          install_args: aqua:hashicorp/terraform
+          install_args: aqua:hashicorp/terraform aqua:terraform-linters/tflint
 
       - name: Check formatting
         run: terraform fmt -check -diff -recursive
+
+      - name: Run TFLint
+        run: tflint
 
       - name: Init
         env:

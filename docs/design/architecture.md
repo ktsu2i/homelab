@@ -58,6 +58,7 @@ flowchart LR
 | イメージの置き場 | GHCR |
 | デプロイ | Flux |
 | クラスタの外の設定 | Terraform（Cloudflare の Tunnel、DNS、staging の Access、R2 バケット `vaultwarden-backup`）。GitHub Actions で反映し、state は R2 のバケット `homelab-tfstate` に置く |
+| Terraform の検査 | hk の pre-commit と GitHub Actions で、`terraform fmt` と TFLint を実行する |
 | シークレット | SOPS + age で暗号化して Git に置き、Flux が復号する |
 | シークレットの混入防止 | hk の pre-commit と GitHub Actions で、Secret の暗号化漏れと、betterleaks で見つかるトークンなどを検出する |
 | バックアップ | restic で暗号化して Cloudflare R2 へ |
