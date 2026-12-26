@@ -183,7 +183,7 @@ minikube delete -p study
 | きっかけ | 学ぶこと |
 | --- | --- |
 | 本番が動いた | [10. Flux と GitOps](10_flux.md) |
-| Secret が増えた | [Flux: SOPS](https://fluxcd.io/flux/guides/mozilla-sops/) |
+| Secret を変える | [Flux: SOPS](https://fluxcd.io/flux/guides/mozilla-sops/) |
 | 公開するアプリが増えた | [Gateway API](https://kubernetes.io/docs/concepts/services-networking/gateway/)、[K3s: Networking Services](https://docs.k3s.io/networking/networking-services) |
 | 使用量の推移を見たい | Prometheus、Grafana |
 | 版を上げる | [K3s: Upgrades](https://docs.k3s.io/upgrades) |

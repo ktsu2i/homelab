@@ -11,3 +11,6 @@ spec:
   timeout: 3m
   prune: true
   wait: true
+  decryption:
+    provider: sops
+    secretRef: { name: sops-age }

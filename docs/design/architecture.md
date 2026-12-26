@@ -58,7 +58,7 @@ flowchart LR
 | イメージの置き場 | GHCR |
 | デプロイ | Flux |
 | クラスタの外の設定 | Terraform（Cloudflare の Tunnel、DNS、staging の Access、R2 バケット `vaultwarden-backup`）。GitHub Actions で反映し、state は R2 のバケット `homelab-tfstate` に置く |
-| シークレット | `kubectl` で手動作成し、Git には入れない |
+| シークレット | SOPS + age で暗号化して Git に置き、Flux が復号する |
 | バックアップ | restic で暗号化して Cloudflare R2 へ |
 
 k3s の設定は [infra/nodes/homelab/config.yaml](../../infra/nodes/homelab/config.yaml)。ミニ PC の `/etc/rancher/k3s/config.yaml` に置く。
@@ -85,15 +85,26 @@ NetworkPolicy で、Pod の通信を次のように絞る。
 | Vaultwarden → 外部 | 遮断 |
 | Vaultwarden のバックアップ → インターネット（443） | 許可 |
 
+## シークレット
+
+Kubernetes の Secret は `data` と `stringData` の値だけを暗号化し、`*.sops.yaml` として置く。公開鍵は [.sops.yaml](../../.sops.yaml) に書く。
+
+| Secret | キー |
+| --- | --- |
+| [`cloudflared/tunnel-token`](../../apps/cloudflared/tunnel-token.sops.yaml) | `token`: Tunnel のトークン |
+| [`vaultwarden/vaultwarden`](../../apps/vaultwarden/vaultwarden.sops.yaml) | `domain`: Vaultwarden の URL |
+| [`vaultwarden/vaultwarden-backup`](../../apps/vaultwarden/vaultwarden-backup.sops.yaml) | `RESTIC_REPOSITORY`、`RESTIC_PASSWORD`、`AWS_ACCESS_KEY_ID`、`AWS_SECRET_ACCESS_KEY` |
+
+- リポジトリは公開なので、暗号化した値は誰でも取得できる。**age の秘密鍵が漏れたら、鍵だけでなく、上の値もすべて作り直す。**
+- age の秘密鍵は Vaultwarden の外にも控える。なくすと、Git に置いた値を復号できない。
+
 ## Git にない設定
 
 ミニ PC を作り直すときは、次を登録し直す。値は Vaultwarden の外にも控える。
 
 | 場所 | 内容 |
 | --- | --- |
-| Secret `cloudflared/tunnel-token` | `token`: Tunnel のトークン |
-| Secret `vaultwarden/vaultwarden` | `domain`: Vaultwarden の URL |
-| Secret `vaultwarden/vaultwarden-backup` | `RESTIC_REPOSITORY`、`RESTIC_PASSWORD`、`AWS_ACCESS_KEY_ID`、`AWS_SECRET_ACCESS_KEY` |
+| Secret `flux-system/sops-age` | `age.agekey`: age の秘密鍵。Mac の `~/Library/Application Support/sops/age/keys.txt` と同じもの |
 | Cloudflare | R2 のバケット `homelab-tfstate`、R2 の API トークン、Terraform 用の API トークン |
 | GitHub Actions の Variables | `CLOUDFLARE_ACCOUNT_ID` |
 | GitHub Actions の Secrets | `ACCESS_ALLOWED_EMAIL`、`CLOUDFLARE_API_TOKEN`、`TFSTATE_ACCESS_KEY_ID`、`TFSTATE_SECRET_ACCESS_KEY` |
@@ -112,6 +123,7 @@ homelab/
 ├── infra/             # クラスタの土台と、クラスタの外のもの
 │   ├── cloudflare/    # Terraform
 │   └── nodes/homelab/ # k3s の config.yaml
+├── scripts/           # コミット前のチェック
 └── docs/
     ├── design/        # 決まったことと、将来やること
     ├── guide/         # 運用
@@ -131,6 +143,5 @@ homelab/
 | きっかけ | やること |
 | --- | --- |
 | 公開するアプリが増えた | Traefik で振り分ける |
-| シークレットが増えた | SOPS + age で暗号化して Git に置く |
 | 2台目のノードが欲しくなった | Raspberry Pi 3 B+ かミニ PC を agent として足す |
 | 1台の故障で止めたくない | ミニ PC を計3台にし、データストアを組み込み etcd にする |

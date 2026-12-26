@@ -71,4 +71,4 @@ kubectl -n vaultwarden scale deploy/vaultwarden --replicas=1
 ```
 
 - 古い時点に戻すときは、`job.yaml` の `latest` をスナップショットの ID に変える。ID はバックアップのログに出る。
-- ミニ PC を作り直したときは、[Git にない設定](../design/architecture.md#git-にない設定)を**同じ暗号化パスワードで**登録し、Vaultwarden が動いてから復元する。次の4時のバックアップより前に終える。
+- ミニ PC を作り直したときは、[age の秘密鍵](./operations.md#age-の秘密鍵を登録する)を登録し、Vaultwarden が動いてから復元する。次の4時のバックアップより前に終える。

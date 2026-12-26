@@ -17,6 +17,11 @@ local linters = new Mapping<String, Step> {
     glob = List(".github/workflows/*.yaml", ".github/workflows/*.yml", ".github/workflows/actions.lock")
     check = "gh actions-lock --verify-local"
   }
+  // Every Secret must be encrypted with SOPS before it is committed
+  ["encrypted_secrets"] {
+    glob = List("**/*.yaml", "**/*.yml")
+    check = "scripts/check-encrypted-secrets.sh {{files}}"
+  }
 }
 
 hooks {
