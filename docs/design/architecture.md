@@ -97,6 +97,7 @@ NetworkPolicy で、Pod の通信を次のように絞る。
 | Cloudflare | R2 のバケット `homelab-tfstate`、R2 の API トークン、Terraform 用の API トークン |
 | GitHub Actions の Variables | `CLOUDFLARE_ACCOUNT_ID` |
 | GitHub Actions の Secrets | `ACCESS_ALLOWED_EMAIL`、`CLOUDFLARE_API_TOKEN`、`TFSTATE_ACCESS_KEY_ID`、`TFSTATE_SECRET_ACCESS_KEY` |
+| GitHub のリポジトリ | `main` の ruleset（PR を必須にし、force push と削除を禁止。Flux のデプロイキーは例外）、PR の作成をコラボレーターに限定、Issues は無効 |
 | Tailscale | MagicDNS、HTTPS Certificates、キー期限の無効化、ミニ PC での `tailscale serve` |
 | ミニ PC の BIOS | 停電から復帰したときの自動起動 |
 
