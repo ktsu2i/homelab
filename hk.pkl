@@ -22,6 +22,10 @@ local linters = new Mapping<String, Step> {
     glob = List("**/*.yaml", "**/*.yml")
     check = "scripts/check-encrypted-secrets.sh {{files}}"
   }
+  // The builtin command is for betterleaks v1, so use the v2 subcommand
+  ["betterleaks"] = (Builtins.betterleaks) {
+    check = "betterleaks filesystem --redact --no-banner {{files}}"
+  }
 }
 
 hooks {
