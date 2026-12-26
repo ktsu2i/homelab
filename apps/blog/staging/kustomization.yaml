@@ -6,7 +6,7 @@ resources:
   - ../base
 images:
   - name: ghcr.io/ktsu2i/blog
-    newTag: 11-ecdf5f4a1931bef4353ea6c7fe8547f90a4d9d08 # {"$imagepolicy": "flux-system:blog:tag"}
+    newTag: 12-7f7f0254355a4a73a72b1044c8ed933c4aeadb33 # {"$imagepolicy": "flux-system:blog:tag"}
 configMapGenerator:
   - name: blog-banner
     files: [banner.conf]
