@@ -34,8 +34,10 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+    # Replaces the workflow defaults, so repeat the shell: it turns on pipefail
     defaults:
       run:
+        shell: bash
         working-directory: infra/cloudflare
     env:
       TF_IN_AUTOMATION: "true"
@@ -72,11 +74,13 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.TFSTATE_SECRET_ACCESS_KEY }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           TF_VAR_access_allowed_email: ${{ secrets.ACCESS_ALLOWED_EMAIL }}
+        # The tunnel's connections include the home IP address
         run: |
-          terraform plan -lock-timeout=5m -out=tfplan
+          hide_ip() { sed -E 's/(origin_ip[^=]*= ).*/\1(hidden)/'; }
+          terraform plan -lock-timeout=5m -out=tfplan | hide_ip
           {
             echo '```text'
-            terraform show -no-color tfplan
+            terraform show -no-color tfplan | hide_ip
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
