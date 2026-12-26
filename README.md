@@ -1,11 +1,15 @@
 # homelab
 
-自宅のミニ PC で k3s を動かし、[ktsu2i.dev](https://ktsu2i.dev) の blog と、自分用の Vaultwarden をホストするための設定。
+English | [日本語](README.ja.md)
 
-## ドキュメント
+Configuration for a k3s cluster on a mini PC at home. It hosts my blog, [ktsu2i.dev](https://ktsu2i.dev), and a private Vaultwarden instance.
 
-| 用途 | 置き場所 | 内容 |
+## Documentation
+
+The documents below are written in Japanese.
+
+| Purpose | Location | Contents |
 | --- | --- | --- |
-| 設計 | [docs/design](docs/design) | [全体設計と将来やること](docs/design/architecture.md)、[blog](docs/design/blog.md) |
-| 運用 | [docs/guide](docs/guide) | [日常の運用と障害対応](docs/guide/operations.md)、[Vaultwarden の運用](docs/guide/vaultwarden.md) |
-| 勉強 | [docs/study](docs/study/README.md) | Kubernetes を1から学ぶ教材（全10単元） |
+| Design | [docs/design](docs/design) | [Architecture and future work](docs/design/architecture.md), [blog](docs/design/blog.md) |
+| Operations | [docs/guide](docs/guide) | [Day-to-day operations and troubleshooting](docs/guide/operations.md), [running Vaultwarden](docs/guide/vaultwarden.md) |
+| Study | [docs/study](docs/study/README.md) | A course for learning Kubernetes from scratch (10 units) |
