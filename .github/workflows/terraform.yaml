@@ -35,6 +35,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+      pull-requests: write # tfcmt comments on the pull request
     # Replaces the workflow defaults, so repeat the shell: it turns on pipefail
     defaults:
       run:
@@ -51,11 +52,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Terraform and TFLint (mise.toml)
+      - name: Set up Terraform, TFLint and tfcmt (mise.toml)
         uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.12.3
-          install_args: aqua:hashicorp/terraform aqua:terraform-linters/tflint
+          install_args: aqua:hashicorp/terraform aqua:terraform-linters/tflint aqua:suzuki-shunsuke/tfcmt
 
       - name: Check formatting
         run: terraform fmt -check -diff -recursive
@@ -78,10 +79,18 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.TFSTATE_SECRET_ACCESS_KEY }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           TF_VAR_access_allowed_email: ${{ secrets.ACCESS_ALLOWED_EMAIL }}
+          GITHUB_TOKEN: ${{ github.token }}
+          TFCMT_DISABLE_LABEL: "true"
+          # GitHub masks secrets in logs, but not in comments
+          TFCMT_MASKS: 'env:TF_VAR_access_allowed_email,regexp:origin_ip[^=\n]*= .*'
         # The tunnel's connections include the home IP address
         run: |
           hide_ip() { sed -E 's/(origin_ip[^=]*= ).*/\1(hidden)/'; }
-          terraform plan -lock-timeout=5m -out=tfplan | hide_ip
+          comment=()
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            comment=(tfcmt -var target:cloudflare plan -patch --)
+          fi
+          "${comment[@]}" terraform plan -lock-timeout=5m -out=tfplan | hide_ip
           {
             echo '```text'
             terraform show -no-color tfplan | hide_ip
@@ -111,6 +120,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+      pull-requests: write # tfcmt comments on the pull request
     # Replaces the workflow defaults, so repeat the shell: it turns on pipefail
     defaults:
       run:
@@ -126,11 +136,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Terraform and TFLint (mise.toml)
+      - name: Set up Terraform, TFLint and tfcmt (mise.toml)
         uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.12.3
-          install_args: aqua:hashicorp/terraform aqua:terraform-linters/tflint
+          install_args: aqua:hashicorp/terraform aqua:terraform-linters/tflint aqua:suzuki-shunsuke/tfcmt
 
       - name: Check formatting
         run: terraform fmt -check -diff -recursive
@@ -152,8 +162,16 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.TFSTATE_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.TFSTATE_SECRET_ACCESS_KEY }}
           GRAFANA_SM_ACCESS_TOKEN: ${{ secrets.GRAFANA_SM_ACCESS_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+          TFCMT_DISABLE_LABEL: "true"
+          # GitHub masks secrets in logs, but not in comments
+          TFCMT_MASKS: env:GRAFANA_SM_ACCESS_TOKEN
         run: |
-          terraform plan -lock-timeout=5m -out=tfplan
+          comment=()
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            comment=(tfcmt -var target:grafana plan -patch --)
+          fi
+          "${comment[@]}" terraform plan -lock-timeout=5m -out=tfplan
           {
             echo '```text'
             terraform show -no-color tfplan
