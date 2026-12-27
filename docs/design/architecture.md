@@ -1,6 +1,6 @@
 # 全体設計
 
-最終更新: 2026-12-27
+最終更新: 2026-12-28
 
 ## 方針
 
@@ -57,10 +57,10 @@ flowchart LR
 | blog の配信 | nginx |
 | イメージの置き場 | GHCR |
 | デプロイ | Flux |
-| クラスタの外の設定 | Terraform（Cloudflare の Tunnel、DNS、staging の Access、Web Analytics、R2 バケット `vaultwarden-backup` と、Grafana Cloud の死活監視）。GitHub Actions で反映し、state は R2 のバケット `homelab-tfstate` に置く |
+| クラスタの外の設定 | Terraform（Cloudflare の Tunnel、DNS、staging の Access、Web Analytics、R2 バケット `vaultwarden-backup` と、Grafana Cloud の死活監視、GitHub のこのリポジトリの ruleset と Environment）。GitHub Actions で反映し、state は R2 のバケット `homelab-tfstate` に置く |
 | Terraform の検査 | hk の pre-commit と GitHub Actions で、`terraform fmt` と TFLint を実行する |
 | Terraform の `plan` の確認 | GitHub Actions で tfcmt を使い、PR にコメントする |
-| Terraform の権限 | PR の `plan` には読み取り用のトークンを渡す。書き込み用は GitHub の Environment `terraform-apply` に置き、`main` の `apply` だけが使う。Grafana のトークンは権限を絞れないので共用する |
+| Terraform の権限 | PR の `plan` には読み取り用のトークンを渡す。書き込み用は GitHub の Environment `terraform-apply` に置き、`main` の `apply` だけが使う。Grafana のトークンは権限を絞れないので共用する。GitHub の `plan` には、ワークフローの `GITHUB_TOKEN` を渡す |
 | シークレット | SOPS + age で暗号化して Git に置き、Flux が復号する |
 | シークレットの混入防止 | hk の pre-commit と GitHub Actions で、Secret の暗号化漏れと、betterleaks で見つかるトークンなどを検出する |
 | バックアップ | restic で暗号化して Cloudflare R2 へ |
@@ -131,7 +131,7 @@ Kubernetes の Secret は `data` と `stringData` の値だけを暗号化し、
 | GitHub Actions の Variables | `CLOUDFLARE_ACCOUNT_ID` |
 | Grafana Cloud | Synthetic Monitoring のアクセストークン、通知先のメールアドレス、通知ポリシー |
 | GitHub Actions の Secrets | `ACCESS_ALLOWED_EMAIL`、`CLOUDFLARE_API_TOKEN`、`GRAFANA_SM_ACCESS_TOKEN`、`TFSTATE_ACCESS_KEY_ID`、`TFSTATE_SECRET_ACCESS_KEY`。`CLOUDFLARE_API_TOKEN` と `TFSTATE_*` は読み取り用 |
-| GitHub の Environment `terraform-apply` | 使えるブランチを `main` に限る設定と、書き込み用の Secrets `CLOUDFLARE_API_TOKEN`、`TFSTATE_ACCESS_KEY_ID`、`TFSTATE_SECRET_ACCESS_KEY` |
+| GitHub の Environment `terraform-apply` の Secrets | 書き込み用の `CLOUDFLARE_API_TOKEN`、`TERRAFORM_GITHUB_TOKEN`（このリポジトリだけに使える fine-grained PAT。権限は Administration の書き込みと Actions の読み取り）、`TFSTATE_ACCESS_KEY_ID`、`TFSTATE_SECRET_ACCESS_KEY` |
 | Tailscale | MagicDNS、HTTPS Certificates、キー期限の無効化、ミニ PC での `tailscale serve` |
 | ミニ PC の BIOS | 停電から復帰したときの自動起動 |
 
@@ -146,6 +146,7 @@ homelab/
 ├── clusters/homelab/  # Flux に何を反映させるか
 ├── infra/             # クラスタの土台と、クラスタの外のもの
 │   ├── cloudflare/    # Terraform
+│   ├── github/        # Terraform（ruleset と Environment）
 │   ├── grafana/       # Terraform（死活監視）
 │   └── nodes/homelab/ # k3s の config.yaml
 ├── scripts/           # コミット前のチェック

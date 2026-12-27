@@ -46,7 +46,7 @@
 <rect x="535" y="535" width="170" height="60" rx="10" fill="#fff" stroke="#334155" stroke-width="2"/>
 <text x="620" y="562" class="t">GitHub / GHCR</text><text x="620" y="580" class="s">config and images</text>
 <rect x="250" y="535" width="170" height="60" rx="10" fill="#fff" stroke="#7c3aed" stroke-width="2"/>
-<text x="335" y="562" class="t">Terraform</text><text x="335" y="580" class="s">Cloudflare / Grafana</text>
+<text x="335" y="562" class="t">Terraform</text><text x="335" y="580" class="s">Cloudflare, GitHub, Grafana</text>
 <rect x="765" y="535" width="170" height="60" rx="10" fill="#fff" stroke="#f38020" stroke-width="2"/>
 <text x="850" y="562" class="t">Cloudflare R2</text><text x="850" y="580" class="s">encrypted backups</text>
 </svg>

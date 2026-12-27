@@ -4,6 +4,7 @@ on:
   pull_request:
     paths: &paths
       - infra/cloudflare/**
+      - infra/github/**
       - infra/grafana/**
       - .github/workflows/terraform.yaml
       - mise.lock
@@ -226,4 +227,79 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.TFSTATE_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.TFSTATE_SECRET_ACCESS_KEY }}
           GRAFANA_SM_ACCESS_TOKEN: ${{ secrets.GRAFANA_SM_ACCESS_TOKEN }}
+        run: terraform apply -lock-timeout=5m tfplan
+
+  plan-github:
+    name: Plan (GitHub)
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      actions: read # The provider reads the environment
+      contents: read
+      pull-requests: write # tfcmt comments on the pull request
+    # Replaces the workflow defaults, so repeat the shell: it turns on pipefail
+    defaults: &github-defaults
+      run:
+        shell: bash
+        working-directory: infra/github
+    env: &github-env
+      TF_IN_AUTOMATION: "true"
+      TF_INPUT: "false"
+      AWS_ENDPOINT_URL_S3: https://${{ vars.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+    steps:
+      - *checkout
+      - *setup
+      - *fmt
+      - *tflint
+      - *init
+      - *validate
+
+      - name: Plan
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.TFSTATE_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.TFSTATE_SECRET_ACCESS_KEY }}
+          GITHUB_TOKEN: ${{ github.token }} # For both the provider and tfcmt
+          TFCMT_DISABLE_LABEL: "true"
+        # A read-only key cannot lock the state
+        # GitHub hides a ruleset's bypass actors from tokens that cannot edit
+        # it, so refreshing would show them as a change. Compare with the state
+        run: tfcmt -var target:github plan -patch -- terraform plan -lock=false -refresh=false -out=tfplan
+
+      - *summary
+
+  apply-github:
+    name: Apply (GitHub)
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    environment: terraform-apply
+    permissions:
+      contents: read
+    defaults: *github-defaults
+    env: *github-env
+    steps:
+      - *checkout
+      - *setup
+      - *fmt
+      - *tflint
+      - *init
+      - *validate
+
+      - name: Plan
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.TFSTATE_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.TFSTATE_SECRET_ACCESS_KEY }}
+          GITHUB_TOKEN: ${{ secrets.TERRAFORM_GITHUB_TOKEN }}
+        run: terraform plan -lock-timeout=5m -out=tfplan
+
+      - *summary
+
+      - *guard
+
+      - name: Apply
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.TFSTATE_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.TFSTATE_SECRET_ACCESS_KEY }}
+          GITHUB_TOKEN: ${{ secrets.TERRAFORM_GITHUB_TOKEN }}
         run: terraform apply -lock-timeout=5m tfplan
