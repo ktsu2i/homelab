@@ -2,5 +2,5 @@
 profile: pedantic
 rules:
   undocumented-permissions: off
-  # Environments need a paid plan in a private repository
+  # Pull requests plan with repository secrets, which are read-only where possible
   secrets-outside-env: off

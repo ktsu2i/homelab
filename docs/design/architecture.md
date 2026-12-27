@@ -60,6 +60,7 @@ flowchart LR
 | クラスタの外の設定 | Terraform（Cloudflare の Tunnel、DNS、staging の Access、R2 バケット `vaultwarden-backup` と、Grafana Cloud の死活監視）。GitHub Actions で反映し、state は R2 のバケット `homelab-tfstate` に置く |
 | Terraform の検査 | hk の pre-commit と GitHub Actions で、`terraform fmt` と TFLint を実行する |
 | Terraform の `plan` の確認 | GitHub Actions で tfcmt を使い、PR にコメントする |
+| Terraform の権限 | PR の `plan` には読み取り用のトークンを渡す。書き込み用は GitHub の Environment `terraform-apply` に置き、`main` の `apply` だけが使う。Grafana のトークンは権限を絞れないので共用する |
 | シークレット | SOPS + age で暗号化して Git に置き、Flux が復号する |
 | シークレットの混入防止 | hk の pre-commit と GitHub Actions で、Secret の暗号化漏れと、betterleaks で見つかるトークンなどを検出する |
 | バックアップ | restic で暗号化して Cloudflare R2 へ |
@@ -125,10 +126,11 @@ Kubernetes の Secret は `data` と `stringData` の値だけを暗号化し、
 | 場所 | 内容 |
 | --- | --- |
 | Secret `flux-system/sops-age` | `age.agekey`: age の秘密鍵。Mac の `~/Library/Application Support/sops/age/keys.txt` と同じもの |
-| Cloudflare | R2 のバケット `homelab-tfstate`、R2 の API トークン、Terraform 用の API トークン |
+| Cloudflare | R2 のバケット `homelab-tfstate`、R2 の API トークンと Terraform 用の API トークン（それぞれ読み取り用と書き込み用） |
 | GitHub Actions の Variables | `CLOUDFLARE_ACCOUNT_ID` |
 | Grafana Cloud | Synthetic Monitoring のアクセストークン、通知先のメールアドレス、通知ポリシー |
-| GitHub Actions の Secrets | `ACCESS_ALLOWED_EMAIL`、`CLOUDFLARE_API_TOKEN`、`GRAFANA_SM_ACCESS_TOKEN`、`TFSTATE_ACCESS_KEY_ID`、`TFSTATE_SECRET_ACCESS_KEY` |
+| GitHub Actions の Secrets | `ACCESS_ALLOWED_EMAIL`、`CLOUDFLARE_API_TOKEN`、`GRAFANA_SM_ACCESS_TOKEN`、`TFSTATE_ACCESS_KEY_ID`、`TFSTATE_SECRET_ACCESS_KEY`。`CLOUDFLARE_API_TOKEN` と `TFSTATE_*` は読み取り用 |
+| GitHub の Environment `terraform-apply` | 使えるブランチを `main` に限る設定と、書き込み用の Secrets `CLOUDFLARE_API_TOKEN`、`TFSTATE_ACCESS_KEY_ID`、`TFSTATE_SECRET_ACCESS_KEY` |
 | Tailscale | MagicDNS、HTTPS Certificates、キー期限の無効化、ミニ PC での `tailscale serve` |
 | ミニ PC の BIOS | 停電から復帰したときの自動起動 |
 

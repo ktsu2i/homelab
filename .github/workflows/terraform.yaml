@@ -28,49 +28,60 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
+# Pull requests plan with the read-only tokens in the repository secrets. main
+# applies with the tokens in the terraform-apply environment, which have the
+# same names and take precedence. The plan is not passed between jobs, because
+# a plan file holds sensitive values and artifacts here are public.
 jobs:
-  cloudflare:
-    name: Plan, and apply on main (Cloudflare)
+  plan-cloudflare:
+    name: Plan (Cloudflare)
+    if: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
       contents: read
       pull-requests: write # tfcmt comments on the pull request
     # Replaces the workflow defaults, so repeat the shell: it turns on pipefail
-    defaults:
+    defaults: &cloudflare-defaults
       run:
         shell: bash
         working-directory: infra/cloudflare
-    env:
+    env: &cloudflare-env
       TF_IN_AUTOMATION: "true"
       TF_INPUT: "false"
       TF_VAR_account_id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       AWS_ENDPOINT_URL_S3: https://${{ vars.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
     steps:
-      - name: Check out repository
+      - &checkout
+        name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Set up Terraform, TFLint and tfcmt (mise.toml)
+      - &setup
+        name: Set up Terraform, TFLint and tfcmt (mise.toml)
         uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.12.3
           install_args: aqua:hashicorp/terraform aqua:terraform-linters/tflint aqua:suzuki-shunsuke/tfcmt
 
-      - name: Check formatting
+      - &fmt
+        name: Check formatting
         run: terraform fmt -check -diff -recursive
 
-      - name: Run TFLint
+      - &tflint
+        name: Run TFLint
         run: tflint
 
-      - name: Init
+      - &init
+        name: Init
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.TFSTATE_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.TFSTATE_SECRET_ACCESS_KEY }}
         run: terraform init -lockfile=readonly
 
-      - name: Validate
+      - &validate
+        name: Validate
         run: terraform validate
 
       - name: Plan
@@ -83,22 +94,51 @@ jobs:
           TFCMT_DISABLE_LABEL: "true"
           # GitHub masks secrets in logs, but not in comments
           TFCMT_MASKS: 'env:TF_VAR_access_allowed_email,regexp:origin_ip[^=\n]*= .*'
+        # A read-only key cannot lock the state
         # The tunnel's connections include the home IP address
+        run: tfcmt -var target:cloudflare plan -patch -- terraform plan -lock=false -out=tfplan | sed -E 's/(origin_ip[^=]*= ).*/\1(hidden)/'
+
+      - &summary
+        name: Write the plan to the summary
         run: |
-          hide_ip() { sed -E 's/(origin_ip[^=]*= ).*/\1(hidden)/'; }
-          comment=()
-          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
-            comment=(tfcmt -var target:cloudflare plan -patch --)
-          fi
-          "${comment[@]}" terraform plan -lock-timeout=5m -out=tfplan | hide_ip
           {
             echo '```text'
-            terraform show -no-color tfplan | hide_ip
+            terraform show -no-color tfplan | sed -E 's/(origin_ip[^=]*= ).*/\1(hidden)/'
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Stop if the plan deletes or replaces anything
-        if: ${{ github.ref == 'refs/heads/main' && !inputs.allow_destroy }}
+  apply-cloudflare:
+    name: Apply (Cloudflare)
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    environment: terraform-apply
+    permissions:
+      contents: read
+    defaults: *cloudflare-defaults
+    env: *cloudflare-env
+    steps:
+      - *checkout
+      - *setup
+      - *fmt
+      - *tflint
+      - *init
+      - *validate
+
+      - name: Plan
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.TFSTATE_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.TFSTATE_SECRET_ACCESS_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          TF_VAR_access_allowed_email: ${{ secrets.ACCESS_ALLOWED_EMAIL }}
+        # The tunnel's connections include the home IP address
+        run: terraform plan -lock-timeout=5m -out=tfplan | sed -E 's/(origin_ip[^=]*= ).*/\1(hidden)/'
+
+      - *summary
+
+      - &guard
+        name: Stop if the plan deletes or replaces anything
+        if: ${{ !inputs.allow_destroy }}
         run: |
           deleted=$(terraform show -json tfplan | jq -r '.resource_changes[]? | select(.change.actions | index("delete")) | .address')
           if [[ -n "$deleted" ]]; then
@@ -107,55 +147,36 @@ jobs:
           fi
 
       - name: Apply
-        if: ${{ github.ref == 'refs/heads/main' }}
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.TFSTATE_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.TFSTATE_SECRET_ACCESS_KEY }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: terraform apply -lock-timeout=5m tfplan
 
-  grafana:
-    name: Plan, and apply on main (Grafana)
+  plan-grafana:
+    name: Plan (Grafana)
+    if: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
       contents: read
       pull-requests: write # tfcmt comments on the pull request
     # Replaces the workflow defaults, so repeat the shell: it turns on pipefail
-    defaults:
+    defaults: &grafana-defaults
       run:
         shell: bash
         working-directory: infra/grafana
-    env:
+    env: &grafana-env
       TF_IN_AUTOMATION: "true"
       TF_INPUT: "false"
       AWS_ENDPOINT_URL_S3: https://${{ vars.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
     steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up Terraform, TFLint and tfcmt (mise.toml)
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
-        with:
-          version: 2026.12.3
-          install_args: aqua:hashicorp/terraform aqua:terraform-linters/tflint aqua:suzuki-shunsuke/tfcmt
-
-      - name: Check formatting
-        run: terraform fmt -check -diff -recursive
-
-      - name: Run TFLint
-        run: tflint
-
-      - name: Init
-        env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.TFSTATE_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.TFSTATE_SECRET_ACCESS_KEY }}
-        run: terraform init -lockfile=readonly
-
-      - name: Validate
-        run: terraform validate
+      - *checkout
+      - *setup
+      - *fmt
+      - *tflint
+      - *init
+      - *validate
 
       - name: Plan
         env:
@@ -166,29 +187,41 @@ jobs:
           TFCMT_DISABLE_LABEL: "true"
           # GitHub masks secrets in logs, but not in comments
           TFCMT_MASKS: env:GRAFANA_SM_ACCESS_TOKEN
-        run: |
-          comment=()
-          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
-            comment=(tfcmt -var target:grafana plan -patch --)
-          fi
-          "${comment[@]}" terraform plan -lock-timeout=5m -out=tfplan
-          {
-            echo '```text'
-            terraform show -no-color tfplan
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+        # A read-only key cannot lock the state
+        run: tfcmt -var target:grafana plan -patch -- terraform plan -lock=false -out=tfplan
 
-      - name: Stop if the plan deletes or replaces anything
-        if: ${{ github.ref == 'refs/heads/main' && !inputs.allow_destroy }}
-        run: |
-          deleted=$(terraform show -json tfplan | jq -r '.resource_changes[]? | select(.change.actions | index("delete")) | .address')
-          if [[ -n "$deleted" ]]; then
-            echo "::error::The plan deletes or replaces: ${deleted//$'\n'/, }"
-            exit 1
-          fi
+      - *summary
+
+  apply-grafana:
+    name: Apply (Grafana)
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    environment: terraform-apply
+    permissions:
+      contents: read
+    defaults: *grafana-defaults
+    env: *grafana-env
+    steps:
+      - *checkout
+      - *setup
+      - *fmt
+      - *tflint
+      - *init
+      - *validate
+
+      - name: Plan
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.TFSTATE_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.TFSTATE_SECRET_ACCESS_KEY }}
+          GRAFANA_SM_ACCESS_TOKEN: ${{ secrets.GRAFANA_SM_ACCESS_TOKEN }}
+        run: terraform plan -lock-timeout=5m -out=tfplan
+
+      - *summary
+
+      - *guard
 
       - name: Apply
-        if: ${{ github.ref == 'refs/heads/main' }}
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.TFSTATE_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.TFSTATE_SECRET_ACCESS_KEY }}
