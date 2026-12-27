@@ -1,12 +1,13 @@
 # The free tier allows 100,000 executions a month, and this check uses about
 # 89,000: 2 probes, once a minute
 resource "grafana_synthetic_monitoring_check" "blog_production" {
-  job       = "blog-production"
-  target    = "https://ktsu2i.dev"
-  enabled   = true
-  probes    = [3, 14] # Tokyo and North California
-  frequency = 60000   # Milliseconds
-  timeout   = 10000   # Milliseconds
+  job        = "blog-production"
+  target     = "https://ktsu2i.dev"
+  enabled    = true
+  folder_uid = "grafana-synthetic-monitoring-app" # The app's default folder
+  probes     = [3, 14]                            # Tokyo and North California
+  frequency  = 60000                              # Milliseconds
+  timeout    = 10000                              # Milliseconds
 
   settings {
     http {
