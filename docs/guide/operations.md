@@ -71,16 +71,18 @@ kubectl -n flux-system create secret generic sops-age \
   --from-file=age.agekey="$HOME/Library/Application Support/sops/age/keys.txt"
 ```
 
-## Cloudflare と Grafana Cloud の設定を変える
+## Cloudflare、GitHub、Grafana Cloud の設定を変える
 
-Terraform で管理しているものは、ダッシュボードでは変えない。Grafana の通知先と通知ポリシーは、Grafana の画面で変える。
+Terraform で管理しているものは、それぞれの画面では変えない。Grafana の通知先と通知ポリシーは、Grafana の画面で変える。
 
-1. `infra/cloudflare` か `infra/grafana` を変えて PR を作る。
+1. `infra/cloudflare`、`infra/github`、`infra/grafana` のどれかを変えて PR を作る。
 2. PR のコメントで `plan` を読む。コメントは push のたびに更新される。同じ内容は GitHub Actions の `Terraform` の Summary にも出る。
 3. マージすると `apply` される。**マージが承認を兼ねる。**
 
 - `main` で削除か作り直しを含む `plan` が出ると、`apply` の前に止まる。意図したものなら `gh workflow run terraform.yaml -f allow_destroy=true` で実行する。
 - PR の `plan` は state をロックしない。`apply` と重なると古い内容が出ることがあるので、そのときは再実行する。
+- GitHub の PR の `plan` は、実際の設定ではなく state と比べる。画面で変えた差分は PR には出ず、`main` の `plan` に出て、そのまま `apply` で元に戻る。
+- `TERRAFORM_GITHUB_TOKEN` の期限が切れると、GitHub の `apply` が失敗する。作り直して Environment `terraform-apply` に登録する。
 - `apply` が途中で失敗したら、原因を直して `gh workflow run terraform.yaml` で再実行する。
 - `plan` に出る自宅の IP アドレス（`origin_ip`）は、ログ、Summary、PR のコメントで伏せる。GitHub の自動のマスクは PR のコメントに効かないので、伏せたい値が増えたら `terraform.yaml` の `TFCMT_MASKS` に足す。
 - state には秘密の値が入ることがある。`homelab-tfstate` は公開しない。
