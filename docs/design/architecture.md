@@ -1,6 +1,6 @@
 # 全体設計
 
-最終更新: 2026-12-26
+最終更新: 2026-12-27
 
 ## 方針
 
@@ -57,11 +57,12 @@ flowchart LR
 | blog の配信 | nginx |
 | イメージの置き場 | GHCR |
 | デプロイ | Flux |
-| クラスタの外の設定 | Terraform（Cloudflare の Tunnel、DNS、staging の Access、R2 バケット `vaultwarden-backup`）。GitHub Actions で反映し、state は R2 のバケット `homelab-tfstate` に置く |
+| クラスタの外の設定 | Terraform（Cloudflare の Tunnel、DNS、staging の Access、R2 バケット `vaultwarden-backup` と、Grafana Cloud の死活監視）。GitHub Actions で反映し、state は R2 のバケット `homelab-tfstate` に置く |
 | Terraform の検査 | hk の pre-commit と GitHub Actions で、`terraform fmt` と TFLint を実行する |
 | シークレット | SOPS + age で暗号化して Git に置き、Flux が復号する |
 | シークレットの混入防止 | hk の pre-commit と GitHub Actions で、Secret の暗号化漏れと、betterleaks で見つかるトークンなどを検出する |
 | バックアップ | restic で暗号化して Cloudflare R2 へ |
+| 死活監視 | Grafana Cloud の Synthetic Monitoring |
 
 k3s の設定は [infra/nodes/homelab/config.yaml](../../infra/nodes/homelab/config.yaml)。ミニ PC の `/etc/rancher/k3s/config.yaml` に置く。
 
@@ -87,6 +88,22 @@ NetworkPolicy で、Pod の通信を次のように絞る。
 | Vaultwarden → 外部 | 遮断 |
 | Vaultwarden のバックアップ → インターネット（443） | 許可 |
 
+## 死活監視
+
+Grafana Cloud から `https://ktsu2i.dev` を確認する。自宅の外から見るので、ミニ PC や自宅の回線が止まっても気づける。
+
+| 項目 | 内容 |
+| --- | --- |
+| 確認する場所 | 東京と北カリフォルニア |
+| 間隔 | 1分 |
+| 成功の条件 | 10秒以内に200が返る |
+| 通知の条件 | 5分間の10回のうち、3回以上失敗 |
+| 通知先 | メール |
+
+- 無料枠は月10万回で、今の設定で約9万回使う。監視を足すときは間隔を延ばす。
+- staging は監視しない。Cloudflare Access のログイン画面が先に返るので、ミニ PC が止まっていても正常に見える。
+- 通知先と通知ポリシーは Grafana の画面で設定する。通知ポリシーは Terraform で管理すると全体が上書きされ、メールアドレスも公開リポジトリに出るため。
+
 ## シークレット
 
 Kubernetes の Secret は `data` と `stringData` の値だけを暗号化し、`*.sops.yaml` として置く。公開鍵は [.sops.yaml](../../.sops.yaml) に書く。
@@ -109,7 +126,8 @@ Kubernetes の Secret は `data` と `stringData` の値だけを暗号化し、
 | Secret `flux-system/sops-age` | `age.agekey`: age の秘密鍵。Mac の `~/Library/Application Support/sops/age/keys.txt` と同じもの |
 | Cloudflare | R2 のバケット `homelab-tfstate`、R2 の API トークン、Terraform 用の API トークン |
 | GitHub Actions の Variables | `CLOUDFLARE_ACCOUNT_ID` |
-| GitHub Actions の Secrets | `ACCESS_ALLOWED_EMAIL`、`CLOUDFLARE_API_TOKEN`、`TFSTATE_ACCESS_KEY_ID`、`TFSTATE_SECRET_ACCESS_KEY` |
+| Grafana Cloud | Synthetic Monitoring のアクセストークン、通知先のメールアドレス、通知ポリシー |
+| GitHub Actions の Secrets | `ACCESS_ALLOWED_EMAIL`、`CLOUDFLARE_API_TOKEN`、`GRAFANA_SM_ACCESS_TOKEN`、`TFSTATE_ACCESS_KEY_ID`、`TFSTATE_SECRET_ACCESS_KEY` |
 | Tailscale | MagicDNS、HTTPS Certificates、キー期限の無効化、ミニ PC での `tailscale serve` |
 | ミニ PC の BIOS | 停電から復帰したときの自動起動 |
 
@@ -124,6 +142,7 @@ homelab/
 ├── clusters/homelab/  # Flux に何を反映させるか
 ├── infra/             # クラスタの土台と、クラスタの外のもの
 │   ├── cloudflare/    # Terraform
+│   ├── grafana/       # Terraform（死活監視）
 │   └── nodes/homelab/ # k3s の config.yaml
 ├── scripts/           # コミット前のチェック
 └── docs/
@@ -134,7 +153,6 @@ homelab/
 
 ## 将来やること
 
-- 自宅の外からの死活監視を入れる。
 - Vaultwarden のバックアップが失敗したら通知する。
 - 本家 Bitwarden から Vaultwarden へ一本化する。
 - Home Assistant を動かす。外からは Tailscale 経由で使う。
