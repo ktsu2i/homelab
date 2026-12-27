@@ -76,12 +76,12 @@ kubectl -n flux-system create secret generic sops-age \
 Terraform で管理しているものは、ダッシュボードでは変えない。Grafana の通知先と通知ポリシーは、Grafana の画面で変える。
 
 1. `infra/cloudflare` か `infra/grafana` を変えて PR を作る。
-2. GitHub Actions の `Terraform` の Summary で `plan` を読む。
+2. PR のコメントで `plan` を読む。コメントは push のたびに更新される。同じ内容は GitHub Actions の `Terraform` の Summary にも出る。
 3. マージすると `apply` される。**マージが承認を兼ねる。**
 
 - `main` で削除か作り直しを含む `plan` が出ると、`apply` の前に止まる。意図したものなら `gh workflow run terraform.yaml -f allow_destroy=true` で実行する。
 - `apply` が途中で失敗したら、原因を直して `gh workflow run terraform.yaml` で再実行する。
-- `plan` に出る自宅の IP アドレス（`origin_ip`）は、ログと Summary で伏せる。
+- `plan` に出る自宅の IP アドレス（`origin_ip`）は、ログ、Summary、PR のコメントで伏せる。GitHub の自動のマスクは PR のコメントに効かないので、伏せたい値が増えたら `terraform.yaml` の `TFCMT_MASKS` に足す。
 - state には秘密の値が入ることがある。`homelab-tfstate` は公開しない。
 
 ## blog をリリースする
