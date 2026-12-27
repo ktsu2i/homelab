@@ -1,6 +1,6 @@
 # 日常の運用と障害対応
 
-最終更新: 2026-12-26
+最終更新: 2026-12-27
 
 コマンドは、書いていなければ Mac で、リポジトリの直下で実行する。`<user>` はミニ PC のユーザー名。
 
@@ -71,11 +71,11 @@ kubectl -n flux-system create secret generic sops-age \
   --from-file=age.agekey="$HOME/Library/Application Support/sops/age/keys.txt"
 ```
 
-## Cloudflare の設定を変える
+## Cloudflare と Grafana Cloud の設定を変える
 
-Terraform で管理しているものは、ダッシュボードでは変えない。
+Terraform で管理しているものは、ダッシュボードでは変えない。Grafana の通知先と通知ポリシーは、Grafana の画面で変える。
 
-1. `infra/cloudflare` を変えて PR を作る。
+1. `infra/cloudflare` か `infra/grafana` を変えて PR を作る。
 2. GitHub Actions の `Terraform` の Summary で `plan` を読む。
 3. マージすると `apply` される。**マージが承認を兼ねる。**
 
@@ -145,11 +145,28 @@ sudo poweroff    # 停止
 | ノードが `Ready` にならない | ミニ PC で `sudo journalctl -u k3s -n 100` |
 | Pod が動かない | `kubectl -n <名前空間> describe pod` と `kubectl -n <名前空間> logs deploy/<名前>` |
 | blog が見られない | blog と cloudflared の Pod が `Ready` か。`kubectl -n cloudflared logs deploy/cloudflared` |
-| blog が502になる | blog の Pod が `Ready` か。[Tunnel の転送先](../design/blog.md#配信)が正しいか |
+| blog が502か530になる | [監視の通知が来たとき](#監視の通知が来たとき)の手順。Pod とリンクが正常なら、[Tunnel の転送先](../design/blog.md#配信)が正しいか |
 | Pod が `CreateContainerConfigError` になる | [Secret](../design/architecture.md#シークレット) があるか。`flux get kustomizations` に復号の失敗が出ていないか |
 | マージしても反映されない | `flux get sources git` と `flux get kustomizations` の `REVISION` と `MESSAGE` |
 | staging が更新されない | `flux get images all`。blog の CI が成功しているか |
 | Flux が GitHub の認証で失敗する | 下の手順でデプロイキーを作り直す |
+
+### 監視の通知が来たとき
+
+1. `https://ktsu2i.dev` を開く。見られるなら、復旧のメールを待つ。
+2. `kubectl get pod -A` で、blog と cloudflared の Pod が `Ready` か見る。`kubectl` がつながらなければ、ミニ PC の電源、有線 LAN、自宅の回線を疑う。
+3. ミニ PC で、有線 LAN のリンクが切れていないか見る。
+
+   ```sh
+   sudo journalctl -k | grep -i "link is"
+   ```
+
+   `Down` が並んでいたら、LAN ケーブル、ルーターのポートの順に替える。リンクが数秒で戻っても、cloudflared が切断に気づくまでの数分は blog が見られない。
+4. リンクが戻っているのに見られなければ、Tunnel を張り直す。
+
+   ```sh
+   kubectl -n cloudflared rollout restart deploy/cloudflared
+   ```
 
 ### Flux のデプロイキーを作り直す
 
