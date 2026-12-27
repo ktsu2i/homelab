@@ -149,6 +149,7 @@ homelab/
 │   └── nodes/homelab/ # k3s の config.yaml
 ├── scripts/           # コミット前のチェック
 └── docs/
+    ├── assets/        # README の図
     ├── design/        # 決まったことと、将来やること
     ├── guide/         # 運用
     └── study/         # Kubernetes の教材
