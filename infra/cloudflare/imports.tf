@@ -38,3 +38,8 @@ import {
   to = cloudflare_dns_record.google_site_verification
   id = "${local.zone_id}/94dfbd7414874aef2cdfd9550e23217a"
 }
+
+import {
+  to = cloudflare_web_analytics_site.ktsu2i_dev
+  id = "${var.account_id}/44729783c04347dd85259d02809e8687"
+}
