@@ -57,7 +57,7 @@ flowchart LR
 | blog の配信 | nginx |
 | イメージの置き場 | GHCR |
 | デプロイ | Flux |
-| クラスタの外の設定 | Terraform（Cloudflare の Tunnel、DNS、staging の Access、R2 バケット `vaultwarden-backup` と、Grafana Cloud の死活監視）。GitHub Actions で反映し、state は R2 のバケット `homelab-tfstate` に置く |
+| クラスタの外の設定 | Terraform（Cloudflare の Tunnel、DNS、staging の Access、Web Analytics、R2 バケット `vaultwarden-backup` と、Grafana Cloud の死活監視）。GitHub Actions で反映し、state は R2 のバケット `homelab-tfstate` に置く |
 | Terraform の検査 | hk の pre-commit と GitHub Actions で、`terraform fmt` と TFLint を実行する |
 | Terraform の `plan` の確認 | GitHub Actions で tfcmt を使い、PR にコメントする |
 | Terraform の権限 | PR の `plan` には読み取り用のトークンを渡す。書き込み用は GitHub の Environment `terraform-apply` に置き、`main` の `apply` だけが使う。Grafana のトークンは権限を絞れないので共用する |
@@ -65,6 +65,7 @@ flowchart LR
 | シークレットの混入防止 | hk の pre-commit と GitHub Actions で、Secret の暗号化漏れと、betterleaks で見つかるトークンなどを検出する |
 | バックアップ | restic で暗号化して Cloudflare R2 へ |
 | 死活監視 | Grafana Cloud の Synthetic Monitoring |
+| アクセス解析 | Cloudflare Web Analytics（計測タグは Cloudflare が HTML に差し込む。staging も対象） |
 
 k3s の設定は [infra/nodes/homelab/config.yaml](../../infra/nodes/homelab/config.yaml)。ミニ PC の `/etc/rancher/k3s/config.yaml` に置く。
 
