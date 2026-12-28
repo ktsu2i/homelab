@@ -2,9 +2,9 @@
 
 English | [日本語](README.ja.md)
 
-Configuration for a k3s cluster on a mini PC at home. It hosts my blog, [ktsu2i.dev](https://ktsu2i.dev), and a private Vaultwarden instance.
+Configuration for a k3s cluster on a mini PC at home. It hosts my blog, [ktsu2i.dev](https://ktsu2i.dev), and private Vaultwarden and AdGuard Home instances.
 
-![Overview: the blog is served through Cloudflare Tunnel, Vaultwarden is reached over Tailscale, and Flux deploys from GitHub](docs/assets/overview.svg)
+![Overview: the blog is served through Cloudflare Tunnel, Vaultwarden and AdGuard Home are reached over Tailscale, and Flux deploys from GitHub](docs/assets/overview.svg)
 
 No ports are open on the home router. See [the architecture document](docs/design/architecture.md) (in Japanese) for details.
 
@@ -28,6 +28,7 @@ One mini PC runs everything.
 | [Blog](https://github.com/ktsu2i/blog) (production) | Static Astro site served by nginx at [ktsu2i.dev](https://ktsu2i.dev) | Public |
 | [Blog](https://github.com/ktsu2i/blog) (staging) | Checks before a production release | Only me (Cloudflare Access) |
 | [Vaultwarden](https://github.com/dani-garcia/vaultwarden) | Password manager, backed up daily to Cloudflare R2 | Only me (Tailscale) |
+| [AdGuard Home](https://github.com/AdguardTeam/AdGuardHome) | Blocks ads and trackers through DNS | Only me (Tailscale) |
 | [cloudflared](https://github.com/cloudflare/cloudflared) | Exposes the blog through Cloudflare Tunnel | - |
 | [Flux](https://github.com/fluxcd/flux2) | Applies this repository to the cluster | - |
 
@@ -51,5 +52,5 @@ The documents below are written in Japanese.
 | Purpose | Location | Contents |
 | --- | --- | --- |
 | Design | [docs/design](docs/design) | [Architecture and future work](docs/design/architecture.md), [blog](docs/design/blog.md) |
-| Operations | [docs/guide](docs/guide) | [Day-to-day operations and troubleshooting](docs/guide/operations.md), [running Vaultwarden](docs/guide/vaultwarden.md) |
+| Operations | [docs/guide](docs/guide) | [Day-to-day operations and troubleshooting](docs/guide/operations.md), [running Vaultwarden](docs/guide/vaultwarden.md), [running AdGuard Home](docs/guide/adguard.md) |
 | Study | [docs/study](docs/study/README.md) | A course for learning Kubernetes from scratch (10 units) |
