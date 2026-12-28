@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 625" width="1000" height="625" role="img" aria-labelledby="title desc">
 <title id="title">Homelab overview</title>
-<desc id="desc">Visitors reach the blog on a k3s mini PC through Cloudflare Tunnel. Personal devices reach Vaultwarden and AdGuard Home through Tailscale. Flux deploys from GitHub, Vaultwarden is backed up to Cloudflare R2, and Grafana Cloud monitors the blog.</desc>
+<desc id="desc">Visitors reach the blog on a k3s mini PC through Cloudflare Tunnel. Personal devices reach Vaultwarden and AdGuard Home through Tailscale. Flux deploys from GitHub, Vaultwarden is backed up to Cloudflare R2, Grafana Cloud monitors the blog, and Alloy sends metrics, logs and events to Grafana Cloud.</desc>
 <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#64748b"/></marker></defs>
 <style>text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;fill:#0f172a}.t{font-size:15px;font-weight:600;text-anchor:middle}.s{font-size:12px;fill:#475569;text-anchor:middle}.l{font-size:12px;fill:#475569}.h{font-size:16px;font-weight:700}</style>
 <rect x="1" y="1" width="998" height="623" rx="16" fill="#f8fafc" stroke="#cbd5e1"/>
@@ -24,12 +24,16 @@
 <path d="M535 565H422" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#a)"/>
 <text x="478" y="555" class="l" text-anchor="middle">plan / apply</text>
 <text x="345" y="137" class="l" text-anchor="start">uptime checks</text>
+<path d="M775 145H460V70H422" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#a)"/>
+<text x="680" y="138" class="l" text-anchor="middle">metrics, logs, events</text>
 <g fill="#334155"><circle cx="105" cy="179" r="13"/><path d="M79 222v-4a22 22 0 0 1 22-22h8a22 22 0 0 1 22 22v4z"/></g>
 <text x="105" y="243" class="t">Visitors</text><text x="105" y="261" class="s">ktsu2i.dev</text>
 <g><rect x="89" y="322" width="32" height="56" rx="6" fill="#334155"/><rect x="93" y="329" width="24" height="38" rx="1.5" fill="#fff"/><circle cx="105" cy="372.5" r="2.5" fill="#fff"/></g>
 <text x="105" y="399" class="t">My devices</text><text x="105" y="417" class="s">private access</text>
 <rect x="250" y="40" width="170" height="60" rx="10" fill="#fff" stroke="#f38020" stroke-width="2"/>
-<text x="335" y="67" class="t">Grafana Cloud</text><text x="335" y="85" class="s">Synthetic Monitoring</text>
+<text x="335" y="67" class="t">Grafana Cloud</text><text x="335" y="85" class="s">uptime, metrics, logs</text>
+<rect x="775" y="112" width="150" height="45" rx="10" fill="#fff" stroke="#326ce5" stroke-width="2"/>
+<text x="850" y="131" class="t">Alloy</text><text x="850" y="148" class="s">telemetry collector</text>
 <rect x="250" y="165" width="170" height="60" rx="10" fill="#fff" stroke="#f38020" stroke-width="2"/>
 <text x="335" y="192" class="t">Cloudflare</text><text x="335" y="210" class="s">DNS / HTTPS / Access</text>
 <rect x="250" y="320" width="170" height="60" rx="10" fill="#fff" stroke="#334155" stroke-width="2"/>
