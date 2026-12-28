@@ -2,9 +2,9 @@
 
 [English](README.md) | 日本語
 
-自宅のミニ PC で k3s を動かし、[ktsu2i.dev](https://ktsu2i.dev) の blog と、自分用の Vaultwarden をホストするための設定。
+自宅のミニ PC で k3s を動かし、[ktsu2i.dev](https://ktsu2i.dev) の blog と、自分用の Vaultwarden と AdGuard Home をホストするための設定。
 
-![全体像: blog は Cloudflare Tunnel で公開し、Vaultwarden には Tailscale でつなぎ、Flux が GitHub から反映する](docs/assets/overview.svg)
+![全体像: blog は Cloudflare Tunnel で公開し、Vaultwarden と AdGuard Home には Tailscale でつなぎ、Flux が GitHub から反映する](docs/assets/overview.svg)
 
 自宅のルーターのポートは開けていない。詳しくは[全体設計](docs/design/architecture.md)を参照。
 
@@ -28,6 +28,7 @@
 | [blog](https://github.com/ktsu2i/blog) 本番 | [ktsu2i.dev](https://ktsu2i.dev)。Astro の静的サイトを nginx で配信する | 誰でも |
 | [blog](https://github.com/ktsu2i/blog) staging | 本番に出す前の確認 | 自分だけ（Cloudflare Access） |
 | [Vaultwarden](https://github.com/dani-garcia/vaultwarden) | パスワード管理。毎日 Cloudflare R2 にバックアップする | 自分だけ（Tailscale） |
+| [AdGuard Home](https://github.com/AdguardTeam/AdGuardHome) | DNS で広告とトラッカーを止める | 自分だけ（Tailscale） |
 | [cloudflared](https://github.com/cloudflare/cloudflared) | Cloudflare Tunnel で blog を公開する | - |
 | [Flux](https://github.com/fluxcd/flux2) | このリポジトリの内容をクラスタに反映する | - |
 
@@ -49,5 +50,5 @@
 | 用途 | 置き場所 | 内容 |
 | --- | --- | --- |
 | 設計 | [docs/design](docs/design) | [全体設計と将来やること](docs/design/architecture.md)、[blog](docs/design/blog.md) |
-| 運用 | [docs/guide](docs/guide) | [日常の運用と障害対応](docs/guide/operations.md)、[Vaultwarden の運用](docs/guide/vaultwarden.md) |
+| 運用 | [docs/guide](docs/guide) | [日常の運用と障害対応](docs/guide/operations.md)、[Vaultwarden の運用](docs/guide/vaultwarden.md)、[AdGuard Home の運用](docs/guide/adguard.md) |
 | 勉強 | [docs/study](docs/study/README.md) | Kubernetes を1から学ぶ教材（全10単元） |

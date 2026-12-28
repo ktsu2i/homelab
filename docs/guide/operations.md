@@ -1,6 +1,6 @@
 # 日常の運用と障害対応
 
-最終更新: 2026-12-27
+最終更新: 2026-12-28
 
 コマンドは、書いていなければ Mac で、リポジトリの直下で実行する。`<user>` はミニ PC のユーザー名。
 
@@ -31,7 +31,7 @@ kubectl top pod -A
 `main` にマージすると、Flux が自動で反映する。
 
 - 手で `kubectl apply` や `kubectl edit` をしても、Git の内容に戻される。
-- Git から消したものは、クラスタからも消える。ただし、`cloudflared` と `vaultwarden` の名前空間、Vaultwarden の永続ボリュームは残る。
+- Git から消したものは、クラスタからも消える。ただし、`cloudflared` と `vaultwarden` の名前空間、Vaultwarden の永続ボリュームは残る。AdGuard Home は設定も消える。
 - アプリを足すときは、`apps/` にマニフェストを、`clusters/homelab/` に Flux の `Kustomization` を置く。
 
 | やりたいこと | コマンド |
@@ -41,7 +41,7 @@ kubectl top pod -A
 | 再開する | `flux resume kustomization <名前>` |
 | 失敗の原因を見る | `flux events` と `flux logs --level=error` |
 
-`<名前>` は `blog-production`、`blog-staging`、`cloudflared`、`vaultwarden` のどれか。
+`<名前>` は `adguard`、`blog-production`、`blog-staging`、`cloudflared`、`vaultwarden` のどれか。
 
 ## Secret を変える
 
@@ -114,6 +114,7 @@ Terraform で管理しているものは、それぞれの画面では変えな�
 | k3s | 下の手順 |
 | cloudflared | `apps/cloudflared/cloudflared.yaml` のタグを変えてマージする |
 | Vaultwarden | [Vaultwarden の運用](./vaultwarden.md#更新する) |
+| AdGuard Home | [AdGuard Home の運用](./adguard.md#更新する) |
 
 ### k3s
 
@@ -144,6 +145,7 @@ sudo poweroff    # 停止
 | 症状 | 見るところ |
 | --- | --- |
 | `homelab` につながらない | Mac の Tailscale がオンか。[管理画面](https://login.tailscale.com/admin/machines)で `homelab` がオンラインか。自宅なら `ssh <user>@homelab.local` を試す |
+| Tailscale をオンにするとネットが使えない | [AdGuard Home の運用](./adguard.md#端末でネットが使えないとき) |
 | `kubectl` で `k3s.yaml: permission denied` と出る | ミニ PC の中で実行している。Mac で実行する |
 | ノードが `Ready` にならない | ミニ PC で `sudo journalctl -u k3s -n 100` |
 | Pod が動かない | `kubectl -n <名前空間> describe pod` と `kubectl -n <名前空間> logs deploy/<名前>` |

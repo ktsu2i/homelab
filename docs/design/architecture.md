@@ -4,7 +4,7 @@
 
 ## 方針
 
-- ミニ PC 1台で k3s を動かし、blog と Vaultwarden をホストする。
+- ミニ PC 1台で k3s を動かし、blog、Vaultwarden、AdGuard Home をホストする。
 - 設定はこのリポジトリに置き、`main` の内容を Flux がクラスタに反映する。
 - クラスタの外の設定は、`infra/` の Terraform で管理する。
 - ルーターのポートは開けない。公開は Cloudflare Tunnel、管理は Tailscale を使う。
@@ -17,10 +17,12 @@ flowchart LR
   U[閲覧者] --> CF[Cloudflare]
   CF <-->|Tunnel| T
   A[自分の端末] -->|Tailscale| V
+  A -->|Tailscale| D
   subgraph M[ミニ PC / Debian / k3s]
     T[cloudflared] --> P[blog 本番 / ktsu2i.dev]
     T --> S[blog staging / staging.ktsu2i.dev]
     V[Vaultwarden]
+    D[AdGuard Home]
     F[Flux]
   end
   G[GitHub / GHCR] -->|設定とイメージを取得| M
@@ -33,6 +35,7 @@ flowchart LR
 | [blog staging](./blog.md) | `blog-staging` | 自分だけ（Cloudflare Access） |
 | cloudflared | `cloudflared` | - |
 | [Vaultwarden](../guide/vaultwarden.md) | `vaultwarden` | 自分だけ（Tailscale） |
+| [AdGuard Home](../guide/adguard.md) | `adguard` | 自分だけ（Tailscale） |
 | Flux | `flux-system` | - |
 
 ## ハードウェア
@@ -54,6 +57,7 @@ flowchart LR
 | データストア | SQLite（k3s の標準） |
 | 外部公開 | Cloudflare Tunnel |
 | 外からの管理 | Tailscale（ミニ PC の OS に直接入れる） |
+| 広告のブロック | AdGuard Home（Tailscale の端末の DNS） |
 | blog の配信 | nginx |
 | イメージの置き場 | GHCR |
 | デプロイ | Flux |
@@ -72,11 +76,12 @@ k3s の設定は [infra/nodes/homelab/config.yaml](../../infra/nodes/homelab/con
 ## ネットワークとセキュリティ
 
 - LAN と Tailscale から使うのは、SSH（TCP 22）と Kubernetes API（TCP 6443）。どちらもインターネットには開けない。
+- DNS（TCP と UDP の53）は、Tailscale からだけ使う。ミニ PC 自身は使わない。
 - SSH は鍵認証だけにする。
 - ミニ PC の IP アドレスは、ルーターの DHCP 予約で固定する。
 - 家の LAN は、k3s が使う `10.42.0.0/16` と `10.43.0.0/16` に重ねない。
 - ミニ PC の Tailscale のキー期限は無効にする。
-- Vaultwarden は `tailscale serve` で公開する。`tailscale funnel` は使わない。
+- Vaultwarden と AdGuard Home の管理画面は `tailscale serve` で公開する。`tailscale funnel` は使わない。
 
 NetworkPolicy で、Pod の通信を次のように絞る。
 
@@ -90,6 +95,10 @@ NetworkPolicy で、Pod の通信を次のように絞る。
 | 他の Pod → Vaultwarden | 遮断 |
 | Vaultwarden → 外部 | 遮断 |
 | Vaultwarden のバックアップ → インターネット（443） | 許可 |
+| Tailscale → AdGuard Home（53） | 許可 |
+| 家の LAN、他の Pod → AdGuard Home | 遮断 |
+| AdGuard Home → インターネット（443、53） | 許可 |
+| AdGuard Home → 家の LAN、Tailscale | 遮断 |
 
 ## 死活監視
 
@@ -132,7 +141,8 @@ Kubernetes の Secret は `data` と `stringData` の値だけを暗号化し、
 | Grafana Cloud | Synthetic Monitoring のアクセストークン、通知先のメールアドレス、通知ポリシー |
 | GitHub Actions の Secrets | `ACCESS_ALLOWED_EMAIL`、`CLOUDFLARE_API_TOKEN`、`GRAFANA_SM_ACCESS_TOKEN`、`TFSTATE_ACCESS_KEY_ID`、`TFSTATE_SECRET_ACCESS_KEY`。`CLOUDFLARE_API_TOKEN` と `TFSTATE_*` は読み取り用 |
 | GitHub の Environment `terraform-apply` の Secrets | 書き込み用の `CLOUDFLARE_API_TOKEN`、`TERRAFORM_GITHUB_TOKEN`（このリポジトリだけに使える fine-grained PAT。権限は Administration の書き込みと Actions の読み取り）、`TFSTATE_ACCESS_KEY_ID`、`TFSTATE_SECRET_ACCESS_KEY` |
-| Tailscale | MagicDNS、HTTPS Certificates、キー期限の無効化、ミニ PC での `tailscale serve` |
+| Tailscale | MagicDNS、HTTPS Certificates、キー期限の無効化、Global nameservers、ミニ PC での `tailscale serve` と `tailscale set`（[AdGuard Home の設定](../guide/adguard.md#設定し直す)） |
+| AdGuard Home | 管理画面のパスワード、上流の DNS、ブロックリスト |
 | ミニ PC の BIOS | 停電から復帰したときの自動起動 |
 
 ## リポジトリ構成
@@ -140,6 +150,7 @@ Kubernetes の Secret は `data` と `stringData` の値だけを暗号化し、
 ```text
 homelab/
 ├── apps/
+│   ├── adguard/
 │   ├── blog/          # base（共通）、staging、production
 │   ├── cloudflared/
 │   └── vaultwarden/   # 本体、毎日のバックアップ、手で動かす復元用の Job
@@ -161,6 +172,7 @@ homelab/
 
 - Vaultwarden のバックアップが失敗したら通知する。
 - 本家 Bitwarden から Vaultwarden へ一本化する。
+- AdGuard Home を家の LAN 全体で使う。
 - Home Assistant を動かす。外からは Tailscale 経由で使う。
 - ローカル LLM を常時動かしたくなったら、GPU 付きの専用機を足す。
 
