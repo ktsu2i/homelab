@@ -1,6 +1,6 @@
 # 日常の運用と障害対応
 
-最終更新: 2026-12-28
+最終更新: 2026-12-29
 
 コマンドは、書いていなければ Mac で、リポジトリの直下で実行する。`<user>` はミニ PC のユーザー名。
 
@@ -28,7 +28,7 @@ kubectl top pod -A
 
 ## 設定を変える
 
-`main` にマージすると、Flux が自動で反映する。
+`main` にマージすると、Flux が自動で反映する。PR は、GitHub Actions の検査がすべて通るまでマージできない。
 
 - 手で `kubectl apply` や `kubectl edit` をしても、Git の内容に戻される。
 - Git から消したものは、クラスタからも消える。ただし、`cloudflared` と `vaultwarden` の名前空間、Vaultwarden の永続ボリュームは残る。AdGuard Home は設定も消える。
@@ -79,6 +79,7 @@ Terraform で管理しているものは、それぞれの画面では変えな�
 2. PR のコメントで `plan` を読む。コメントは push のたびに更新される。同じ内容は GitHub Actions の `Terraform` の Summary にも出る。
 3. マージすると `apply` される。**マージが承認を兼ねる。**
 
+- マージに必須の検査は `infra/github/rulesets.tf` にジョブ名で書いてある。ジョブ名を変えるとマージできなくなるので、先に必須から外し、名前を変えてから足し直す。
 - `main` で削除か作り直しを含む `plan` が出ると、`apply` の前に止まる。意図したものなら `gh workflow run terraform.yaml -f allow_destroy=true` で実行する。
 - PR の `plan` は state をロックしない。`apply` と重なると古い内容が出ることがあるので、そのときは再実行する。
 - GitHub の PR の `plan` は、実際の設定ではなく state と比べる。画面で変えた差分は PR には出ず、`main` の `plan` に出て、そのまま `apply` で元に戻る。
@@ -91,7 +92,7 @@ Terraform で管理しているものは、それぞれの画面では変えな�
 
 1. blog の PR をマージする。しばらくすると staging に反映される。
 2. `https://staging.ktsu2i.dev` で確認する。
-3. homelab に自動で作られた `chore: release blog ... to production` の PR をマージする。
+3. homelab に自動で作られた `chore: release blog ... to production` の PR を開き、検査が承認待ちなら承認して実行する。通ったらマージする。
 4. `https://ktsu2i.dev` で確認する。
 
 | やりたいこと | コマンド |
@@ -154,6 +155,7 @@ sudo poweroff    # 停止
 | Pod が `CreateContainerConfigError` になる | [Secret](../design/architecture.md#シークレット) があるか。`flux get kustomizations` に復号の失敗が出ていないか |
 | マージしても反映されない | `flux get sources git` と `flux get kustomizations` の `REVISION` と `MESSAGE` |
 | staging が更新されない | `flux get images all`。blog の CI が成功しているか |
+| リリースの PR の検査が始まらない | PR の画面で承認する。承認のボタンがなければ、PR を閉じて開き直す |
 | Flux が GitHub の認証で失敗する | 下の手順でデプロイキーを作り直す |
 
 ### 監視の通知が来たとき

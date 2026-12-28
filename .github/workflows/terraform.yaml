@@ -1,16 +1,18 @@
 name: Terraform
 
 on:
+  # No paths here: a required check that never runs blocks the merge. The
+  # changes job decides whether to plan
   pull_request:
-    paths: &paths
+  push:
+    branches: [main]
+    # Keep in step with the changes job
+    paths:
       - infra/cloudflare/**
       - infra/github/**
       - infra/grafana/**
       - .github/workflows/terraform.yaml
       - mise.lock
-  push:
-    branches: [main]
-    paths: *paths
   workflow_dispatch:
     inputs:
       allow_destroy:
@@ -34,9 +36,37 @@ concurrency:
 # same names and take precedence. The plan is not passed between jobs, because
 # a plan file holds sensitive values and artifacts here are public.
 jobs:
+  changes:
+    name: Detect Terraform changes
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      terraform: ${{ steps.diff.outputs.terraform }}
+    steps:
+      - name: Check out the merge commit and its parents
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Compare with the base branch
+        id: diff
+        run: |
+          # Keep in step with the paths of the push trigger
+          files=$(git diff --name-only HEAD^1 HEAD -- infra/cloudflare infra/github infra/grafana .github/workflows/terraform.yaml mise.lock)
+          if [[ -n "$files" ]]; then
+            echo "terraform=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "terraform=false" >> "$GITHUB_OUTPUT"
+          fi
+
   plan-cloudflare:
     name: Plan (Cloudflare)
-    if: ${{ github.event_name == 'pull_request' }}
+    needs: changes
+    if: ${{ needs.changes.outputs.terraform == 'true' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
@@ -156,7 +186,8 @@ jobs:
 
   plan-grafana:
     name: Plan (Grafana)
-    if: ${{ github.event_name == 'pull_request' }}
+    needs: changes
+    if: ${{ needs.changes.outputs.terraform == 'true' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
@@ -231,7 +262,8 @@ jobs:
 
   plan-github:
     name: Plan (GitHub)
-    if: ${{ github.event_name == 'pull_request' }}
+    needs: changes
+    if: ${{ needs.changes.outputs.terraform == 'true' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
@@ -303,3 +335,26 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.TFSTATE_SECRET_ACCESS_KEY }}
           GITHUB_TOKEN: ${{ secrets.TERRAFORM_GITHUB_TOKEN }}
         run: terraform apply -lock-timeout=5m tfplan
+
+  # The ruleset requires this job instead of the plans, which are often skipped
+  result:
+    name: Terraform result
+    if: ${{ always() && github.event_name == 'pull_request' }}
+    needs: [changes, plan-cloudflare, plan-grafana, plan-github]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Fail unless every plan succeeded or was not needed
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          TERRAFORM: ${{ needs.changes.outputs.terraform }}
+          PLANS: ${{ needs.plan-cloudflare.result }} ${{ needs.plan-grafana.result }} ${{ needs.plan-github.result }}
+        run: |
+          echo "changes: $CHANGES (terraform=$TERRAFORM), plans: $PLANS"
+          [[ "$CHANGES" == success ]]
+          if [[ "$TERRAFORM" == true ]]; then
+            [[ "$PLANS" == "success success success" ]]
+          else
+            [[ "$TERRAFORM" == false && "$PLANS" == "skipped skipped skipped" ]]
+          fi

@@ -1,6 +1,6 @@
 # 全体設計
 
-最終更新: 2026-12-28
+最終更新: 2026-12-29
 
 ## 方針
 
@@ -65,6 +65,7 @@ flowchart LR
 | Terraform の検査 | hk の pre-commit と GitHub Actions で、`terraform fmt` と TFLint を実行する |
 | Terraform の `plan` の確認 | GitHub Actions で tfcmt を使い、PR にコメントする |
 | Terraform の権限 | PR の `plan` には読み取り用のトークンを渡す。書き込み用は GitHub の Environment `terraform-apply` に置き、`main` の `apply` だけが使う。Grafana のトークンは権限を絞れないので共用する。GitHub の `plan` には、ワークフローの `GITHUB_TOKEN` を渡す |
+| マージの条件 | `main` への変更は PR を通し、GitHub Actions の検査（Actions の lint、`actions.lock`、シークレット、Terraform）がすべて通らないとマージできない。Flux のデプロイキーだけは例外で、staging のタグを直接 push する |
 | シークレット | SOPS + age で暗号化して Git に置き、Flux が復号する |
 | シークレットの混入防止 | hk の pre-commit と GitHub Actions で、Secret の暗号化漏れと、betterleaks で見つかるトークンなどを検出する |
 | バックアップ | restic で暗号化して Cloudflare R2 へ |
