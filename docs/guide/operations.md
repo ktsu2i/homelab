@@ -1,6 +1,6 @@
 # 日常の運用と障害対応
 
-最終更新: 2026-12-29
+最終更新: 2026-12-30
 
 コマンドは、書いていなければ Mac で、リポジトリの直下で実行する。`<user>` はミニ PC のユーザー名。
 
@@ -170,6 +170,17 @@ sudo poweroff    # 停止
 | Flux が GitHub の認証で失敗する | 下の手順でデプロイキーを作り直す |
 
 ### 監視の通知が来たとき
+
+メールの件名にあるアラートの名前で分ける。
+
+| アラート | 見るところ |
+| --- | --- |
+| `ProbeFailedExecutionsTooHigh` | blog が見られない。下の手順 |
+| `AlloyDataMissing` | `kubectl -n alloy get pod` と `kubectl -n alloy logs deploy/alloy`。`kubectl` がつながらなければ、下の手順の2から |
+| `ContainerDown` | メールの `container` を見て、`kubectl -n <container> describe pod` と `kubectl -n <container> logs deploy/<container> --previous` |
+| `DiskAlmostFull` | ミニ PC で `df -h` と `sudo du -xh --max-depth=2 /var/lib \| sort -h \| tail` |
+
+blog が見られないとき:
 
 1. `https://ktsu2i.dev` を開く。見られるなら、復旧のメールを待つ。
 2. `kubectl get pod -A` で、blog と cloudflared の Pod が `Ready` か見る。`kubectl` がつながらなければ、ミニ PC の電源、有線 LAN、自宅の回線を疑う。

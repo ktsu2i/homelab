@@ -1,6 +1,6 @@
 # 全体設計
 
-最終更新: 2026-12-29
+最終更新: 2026-12-30
 
 ## 方針
 
@@ -64,15 +64,15 @@ flowchart LR
 | blog の配信 | nginx |
 | イメージの置き場 | GHCR |
 | デプロイ | Flux |
-| クラスタの外の設定 | Terraform（Cloudflare の Tunnel、DNS、staging の Access、Web Analytics、R2 バケット `vaultwarden-backup` と、Grafana Cloud の死活監視、GitHub のこのリポジトリの ruleset と Environment）。GitHub Actions で反映し、state は R2 のバケット `homelab-tfstate` に置く |
+| クラスタの外の設定 | Terraform（Cloudflare の Tunnel、DNS、staging の Access、Web Analytics、R2 バケット `vaultwarden-backup` と、Grafana Cloud の死活監視とアラート、GitHub のこのリポジトリの ruleset と Environment）。GitHub Actions で反映し、state は R2 のバケット `homelab-tfstate` に置く |
 | Terraform の検査 | hk の pre-commit と GitHub Actions で、`terraform fmt` と TFLint を実行する |
 | Terraform の `plan` の確認 | GitHub Actions で tfcmt を使い、PR にコメントする |
-| Terraform の権限 | PR の `plan` には読み取り用のトークンを渡す。書き込み用は GitHub の Environment `terraform-apply` に置き、`main` の `apply` だけが使う。Grafana のトークンは権限を絞れないので共用する。GitHub の `plan` には、ワークフローの `GITHUB_TOKEN` を渡す |
+| Terraform の権限 | PR の `plan` には読み取り用のトークンを渡す。書き込み用は GitHub の Environment `terraform-apply` に置き、`main` の `apply` だけが使う。Synthetic Monitoring のトークンは権限を絞れないので共用する。GitHub の `plan` には、ワークフローの `GITHUB_TOKEN` を渡す |
 | シークレット | SOPS + age で暗号化して Git に置き、Flux が復号する |
 | シークレットの混入防止 | hk の pre-commit と GitHub Actions で、Secret の暗号化漏れと、betterleaks で見つかるトークンなどを検出する |
 | バックアップ | restic で暗号化して Cloudflare R2 へ |
 | 死活監視 | Grafana Cloud の Synthetic Monitoring |
-| メトリクスとログ | Grafana Alloy で集め、Grafana Cloud に送る |
+| メトリクスとログ | Grafana Alloy で集め、Grafana Cloud に送る。異常は Grafana のアラートで通知する |
 | アクセス解析 | Cloudflare Web Analytics（計測タグは Cloudflare が HTML に差し込む。staging も対象） |
 
 k3s の設定は [infra/nodes/homelab/config.yaml](../../infra/nodes/homelab/config.yaml)。ミニ PC の `/etc/rancher/k3s/config.yaml` に置く。
@@ -140,6 +140,19 @@ Alloy がミニ PC の中で集め、Grafana Cloud に送る。死活監視で�
 - 無料枠は、メトリクスが1万系列、ログが月 50GB、保存は14日。今の設定のメトリクスは約130系列。送るメトリクスは `config.alloy` で選ぶ。
 - ミニ PC のファイルシステムはマウントしない。メトリクスは kubelet から、ログとイベントは Kubernetes API から読む。
 
+### アラート
+
+集めたメトリクスから、次のときにメールで通知する。ルールは [alerting.tf](../../infra/grafana/alerting.tf) に置く。
+
+| アラート | 条件 |
+| --- | --- |
+| `AlloyDataMissing` | ミニ PC のメトリクスが5分以上届かない |
+| `ContainerDown` | Vaultwarden か AdGuard Home のコンテナが、直近10分の半分以上止まっていた。再起動の繰り返しも含む |
+| `DiskAlmostFull` | ミニ PC のディスクの使用率が、80% を超えたまま15分たった |
+
+- `AlloyDataMissing` が出ている間は、ほかの2つは判定できないので通知しない。
+- `ContainerDown` は、コンテナが動いているかだけを見る。動いたまま応答しない状態は検知しない。
+
 ## シークレット
 
 Kubernetes の Secret は `data` と `stringData` の値だけを暗号化し、`*.sops.yaml` として置く。公開鍵は [.sops.yaml](../../.sops.yaml) に書く。
@@ -162,10 +175,10 @@ Kubernetes の Secret は `data` と `stringData` の値だけを暗号化し、
 | --- | --- |
 | Secret `flux-system/sops-age` | `age.agekey`: age の秘密鍵。Mac の `~/Library/Application Support/sops/age/keys.txt` と同じもの |
 | Cloudflare | R2 のバケット `homelab-tfstate`、R2 の API トークンと Terraform 用の API トークン（それぞれ読み取り用と書き込み用） |
-| GitHub Actions の Variables | `CLOUDFLARE_ACCOUNT_ID` |
-| Grafana Cloud | Synthetic Monitoring のアクセストークン、Alloy 用の Access Policy とトークン（権限は `metrics:write` と `logs:write`）、通知先のメールアドレス、通知ポリシー |
-| GitHub Actions の Secrets | `ACCESS_ALLOWED_EMAIL`、`CLOUDFLARE_API_TOKEN`、`GRAFANA_SM_ACCESS_TOKEN`、`TFSTATE_ACCESS_KEY_ID`、`TFSTATE_SECRET_ACCESS_KEY`。`CLOUDFLARE_API_TOKEN` と `TFSTATE_*` は読み取り用 |
-| GitHub の Environment `terraform-apply` の Secrets | 書き込み用の `CLOUDFLARE_API_TOKEN`、`TERRAFORM_GITHUB_TOKEN`（このリポジトリだけに使える fine-grained PAT。権限は Administration の書き込みと Actions の読み取り）、`TFSTATE_ACCESS_KEY_ID`、`TFSTATE_SECRET_ACCESS_KEY` |
+| GitHub Actions の Variables | `CLOUDFLARE_ACCOUNT_ID`、`GRAFANA_URL`（スタックの URL） |
+| Grafana Cloud | Synthetic Monitoring のアクセストークン、Alloy 用の Access Policy とトークン（権限は `metrics:write` と `logs:write`）、通知先のメールアドレス、通知ポリシー、Terraform 用のサービスアカウント2つ（`plan` 用は Viewer、`apply` 用は Editor）とそのトークン |
+| GitHub Actions の Secrets | `ACCESS_ALLOWED_EMAIL`、`CLOUDFLARE_API_TOKEN`、`GRAFANA_AUTH`、`GRAFANA_SM_ACCESS_TOKEN`、`TFSTATE_ACCESS_KEY_ID`、`TFSTATE_SECRET_ACCESS_KEY`。`CLOUDFLARE_API_TOKEN`、`GRAFANA_AUTH`、`TFSTATE_*` は読み取り用 |
+| GitHub の Environment `terraform-apply` の Secrets | 書き込み用の `CLOUDFLARE_API_TOKEN`、`GRAFANA_AUTH`、`TERRAFORM_GITHUB_TOKEN`（このリポジトリだけに使える fine-grained PAT。権限は Administration の書き込みと Actions の読み取り）、`TFSTATE_ACCESS_KEY_ID`、`TFSTATE_SECRET_ACCESS_KEY` |
 | Tailscale | MagicDNS、HTTPS Certificates、キー期限の無効化、Global nameservers、ミニ PC での `tailscale serve` と `tailscale set`（[AdGuard Home の設定](../guide/adguard.md#設定し直す)） |
 | AdGuard Home | 管理画面のパスワード、上流の DNS、ブロックリスト |
 | ミニ PC の BIOS | 停電から復帰したときの自動起動 |
@@ -184,7 +197,7 @@ homelab/
 ├── infra/             # クラスタの土台と、クラスタの外のもの
 │   ├── cloudflare/    # Terraform
 │   ├── github/        # Terraform（ruleset と Environment）
-│   ├── grafana/       # Terraform（死活監視）
+│   ├── grafana/       # Terraform（死活監視とアラート）
 │   └── nodes/homelab/ # k3s の config.yaml
 ├── scripts/           # コミット前のチェック
 └── docs/

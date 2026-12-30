@@ -170,6 +170,7 @@ jobs:
     env: &grafana-env
       TF_IN_AUTOMATION: "true"
       TF_INPUT: "false"
+      GRAFANA_URL: ${{ vars.GRAFANA_URL }}
       AWS_ENDPOINT_URL_S3: https://${{ vars.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
     steps:
       - *checkout
@@ -183,11 +184,12 @@ jobs:
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.TFSTATE_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.TFSTATE_SECRET_ACCESS_KEY }}
+          GRAFANA_AUTH: ${{ secrets.GRAFANA_AUTH }}
           GRAFANA_SM_ACCESS_TOKEN: ${{ secrets.GRAFANA_SM_ACCESS_TOKEN }}
           GITHUB_TOKEN: ${{ github.token }}
           TFCMT_DISABLE_LABEL: "true"
           # GitHub masks secrets in logs, but not in comments
-          TFCMT_MASKS: env:GRAFANA_SM_ACCESS_TOKEN
+          TFCMT_MASKS: env:GRAFANA_AUTH,env:GRAFANA_SM_ACCESS_TOKEN
         # A read-only key cannot lock the state
         run: tfcmt -var target:grafana plan -patch -- terraform plan -lock=false -out=tfplan
 
@@ -215,6 +217,7 @@ jobs:
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.TFSTATE_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.TFSTATE_SECRET_ACCESS_KEY }}
+          GRAFANA_AUTH: ${{ secrets.GRAFANA_AUTH }}
           GRAFANA_SM_ACCESS_TOKEN: ${{ secrets.GRAFANA_SM_ACCESS_TOKEN }}
         run: terraform plan -lock-timeout=5m -out=tfplan
 
@@ -226,6 +229,7 @@ jobs:
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.TFSTATE_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.TFSTATE_SECRET_ACCESS_KEY }}
+          GRAFANA_AUTH: ${{ secrets.GRAFANA_AUTH }}
           GRAFANA_SM_ACCESS_TOKEN: ${{ secrets.GRAFANA_SM_ACCESS_TOKEN }}
         run: terraform apply -lock-timeout=5m tfplan
 
