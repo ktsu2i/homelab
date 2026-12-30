@@ -4,7 +4,7 @@
 
 自宅のミニ PC で k3s を動かし、[ktsu2i.dev](https://ktsu2i.dev) の blog と、自分用の Vaultwarden と AdGuard Home をホストするための設定。
 
-![全体像: blog は Cloudflare Tunnel で公開し、Vaultwarden と AdGuard Home には Tailscale でつなぎ、Flux が GitHub から反映する](docs/assets/overview.svg)
+![全体像: blog は Cloudflare Tunnel で公開し、Vaultwarden と AdGuard Home には Tailscale でつなぎ、Flux が GitHub から反映し、Alloy がメトリクスとログを Grafana Cloud に送る](docs/assets/overview.svg)
 
 自宅のルーターのポートは開けていない。詳しくは[全体設計](docs/design/architecture.md)を参照。
 
@@ -30,6 +30,7 @@
 | [Vaultwarden](https://github.com/dani-garcia/vaultwarden) | パスワード管理。毎日 Cloudflare R2 にバックアップする | 自分だけ（Tailscale） |
 | [AdGuard Home](https://github.com/AdguardTeam/AdGuardHome) | DNS で広告とトラッカーを止める | 自分だけ（Tailscale） |
 | [cloudflared](https://github.com/cloudflare/cloudflared) | Cloudflare Tunnel で blog を公開する | - |
+| [Grafana Alloy](https://github.com/grafana/alloy) | メトリクス、ログ、Kubernetes のイベントを Grafana Cloud に送る | - |
 | [Flux](https://github.com/fluxcd/flux2) | このリポジトリの内容をクラスタに反映する | - |
 
 ## 使っているもの
@@ -44,6 +45,7 @@
 | シークレット | SOPS + age |
 | バックアップ | restic、Cloudflare R2 |
 | 死活監視 | Grafana Cloud の Synthetic Monitoring |
+| メトリクスとログ | Grafana Alloy、Grafana Cloud |
 
 ## ドキュメント
 

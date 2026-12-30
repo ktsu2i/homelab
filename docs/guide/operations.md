@@ -1,6 +1,6 @@
 # 日常の運用と障害対応
 
-最終更新: 2026-12-28
+最終更新: 2026-12-29
 
 コマンドは、書いていなければ Mac で、リポジトリの直下で実行する。`<user>` はミニ PC のユーザー名。
 
@@ -24,6 +24,16 @@ kubectl top node
 kubectl top pod -A
 ```
 
+過去の状態は、Grafana Cloud の Explore で見る。何を送っているかは[メトリクスとログ](../design/architecture.md#メトリクスとログ)を参照。
+
+| 見たいもの | データソース | クエリ |
+| --- | --- | --- |
+| ミニ PC の CPU 使用率 | メトリクス | `rate(container_cpu_usage_seconds_total{pod=""}[5m]) / on(instance) machine_cpu_cores` |
+| コンテナごとのメモリ | メトリクス | `container_memory_working_set_bytes{container!=""}` |
+| コンテナの再起動 | メトリクス | `changes(container_start_time_seconds{container!=""}[1h])` |
+| cloudflared のログ | ログ | `{job="pods", namespace="cloudflared"}` |
+| 異常を知らせるイベント | ログ | `{job="events"} \|= "type=Warning"` |
+
 月に1回は、[Vaultwarden のバックアップ](./vaultwarden.md#バックアップを確認する)も見る。
 
 ## 設定を変える
@@ -41,7 +51,7 @@ kubectl top pod -A
 | 再開する | `flux resume kustomization <名前>` |
 | 失敗の原因を見る | `flux events` と `flux logs --level=error` |
 
-`<名前>` は `adguard`、`blog-production`、`blog-staging`、`cloudflared`、`vaultwarden` のどれか。
+`<名前>` は `adguard`、`alloy`、`blog-production`、`blog-staging`、`cloudflared`、`vaultwarden` のどれか。
 
 ## Secret を変える
 
@@ -54,6 +64,7 @@ mise exec -- sops edit apps/cloudflared/tunnel-token.sops.yaml
 エディタには復号した値が出る。保存すると暗号化されるので、PR にしてマージする。環境変数は Pod の起動時に決まるため、反映されたら使っている Pod を作り直す。
 
 ```sh
+kubectl -n alloy rollout restart deploy/alloy
 kubectl -n cloudflared rollout restart deploy/cloudflared
 kubectl -n vaultwarden rollout restart deploy/vaultwarden
 ```
@@ -115,6 +126,7 @@ Terraform で管理しているものは、それぞれの画面では変えな�
 | cloudflared | `apps/cloudflared/cloudflared.yaml` のタグを変えてマージする |
 | Vaultwarden | [Vaultwarden の運用](./vaultwarden.md#更新する) |
 | AdGuard Home | [AdGuard Home の運用](./adguard.md#更新する) |
+| Alloy | `apps/alloy/alloy.yaml` のタグを変えてマージする |
 
 ### k3s
 
@@ -154,6 +166,7 @@ sudo poweroff    # 停止
 | Pod が `CreateContainerConfigError` になる | [Secret](../design/architecture.md#シークレット) があるか。`flux get kustomizations` に復号の失敗が出ていないか |
 | マージしても反映されない | `flux get sources git` と `flux get kustomizations` の `REVISION` と `MESSAGE` |
 | staging が更新されない | `flux get images all`。blog の CI が成功しているか |
+| Grafana にメトリクスやログが届かない | `kubectl -n alloy logs deploy/alloy` に `level=error` が出ていないか。401 なら [Secret](#secret-を変える) の値を見直す |
 | Flux が GitHub の認証で失敗する | 下の手順でデプロイキーを作り直す |
 
 ### 監視の通知が来たとき

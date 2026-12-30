@@ -4,7 +4,7 @@ English | [日本語](README.ja.md)
 
 Configuration for a k3s cluster on a mini PC at home. It hosts my blog, [ktsu2i.dev](https://ktsu2i.dev), and private Vaultwarden and AdGuard Home instances.
 
-![Overview: the blog is served through Cloudflare Tunnel, Vaultwarden and AdGuard Home are reached over Tailscale, and Flux deploys from GitHub](docs/assets/overview.svg)
+![Overview: the blog is served through Cloudflare Tunnel, Vaultwarden and AdGuard Home are reached over Tailscale, Flux deploys from GitHub, and Alloy sends metrics and logs to Grafana Cloud](docs/assets/overview.svg)
 
 No ports are open on the home router. See [the architecture document](docs/design/architecture.md) (in Japanese) for details.
 
@@ -30,6 +30,7 @@ One mini PC runs everything.
 | [Vaultwarden](https://github.com/dani-garcia/vaultwarden) | Password manager, backed up daily to Cloudflare R2 | Only me (Tailscale) |
 | [AdGuard Home](https://github.com/AdguardTeam/AdGuardHome) | Blocks ads and trackers through DNS | Only me (Tailscale) |
 | [cloudflared](https://github.com/cloudflare/cloudflared) | Exposes the blog through Cloudflare Tunnel | - |
+| [Grafana Alloy](https://github.com/grafana/alloy) | Sends metrics, logs and Kubernetes events to Grafana Cloud | - |
 | [Flux](https://github.com/fluxcd/flux2) | Applies this repository to the cluster | - |
 
 ## Tools and services
@@ -44,6 +45,7 @@ One mini PC runs everything.
 | Secrets | SOPS + age |
 | Backups | restic, Cloudflare R2 |
 | Uptime monitoring | Grafana Cloud Synthetic Monitoring |
+| Metrics and logs | Grafana Alloy, Grafana Cloud |
 
 ## Documentation
 

@@ -1,6 +1,6 @@
 # 全体設計
 
-最終更新: 2026-12-28
+最終更新: 2026-12-29
 
 ## 方針
 
@@ -24,9 +24,11 @@ flowchart LR
     V[Vaultwarden]
     D[AdGuard Home]
     F[Flux]
+    L[Alloy]
   end
   G[GitHub / GHCR] -->|設定とイメージを取得| M
   V -->|暗号化したバックアップ| R[Cloudflare R2]
+  L -->|メトリクス、ログ、イベント| O[Grafana Cloud]
 ```
 
 | アプリ | 名前空間 | 見られる人 |
@@ -36,6 +38,7 @@ flowchart LR
 | cloudflared | `cloudflared` | - |
 | [Vaultwarden](../guide/vaultwarden.md) | `vaultwarden` | 自分だけ（Tailscale） |
 | [AdGuard Home](../guide/adguard.md) | `adguard` | 自分だけ（Tailscale） |
+| [Alloy](#メトリクスとログ) | `alloy` | - |
 | Flux | `flux-system` | - |
 
 ## ハードウェア
@@ -69,6 +72,7 @@ flowchart LR
 | シークレットの混入防止 | hk の pre-commit と GitHub Actions で、Secret の暗号化漏れと、betterleaks で見つかるトークンなどを検出する |
 | バックアップ | restic で暗号化して Cloudflare R2 へ |
 | 死活監視 | Grafana Cloud の Synthetic Monitoring |
+| メトリクスとログ | Grafana Alloy で集め、Grafana Cloud に送る |
 | アクセス解析 | Cloudflare Web Analytics（計測タグは Cloudflare が HTML に差し込む。staging も対象） |
 
 k3s の設定は [infra/nodes/homelab/config.yaml](../../infra/nodes/homelab/config.yaml)。ミニ PC の `/etc/rancher/k3s/config.yaml` に置く。
@@ -99,6 +103,10 @@ NetworkPolicy で、Pod の通信を次のように絞る。
 | 家の LAN、他の Pod → AdGuard Home | 遮断 |
 | AdGuard Home → インターネット（443、53） | 許可 |
 | AdGuard Home → 家の LAN、Tailscale | 遮断 |
+| Alloy → ミニ PC の Kubernetes API と kubelet（6443、10250） | 許可 |
+| Alloy → インターネット（443） | 許可 |
+| Alloy → 他の Pod | 遮断（DNS を除く） |
+| 他の Pod → Alloy | 遮断 |
 
 ## 死活監視
 
@@ -116,12 +124,29 @@ Grafana Cloud から `https://ktsu2i.dev` を確認する。自宅の外から�
 - staging は監視しない。Cloudflare Access のログイン画面が先に返るので、ミニ PC が止まっていても正常に見える。
 - 通知先と通知ポリシーは Grafana の画面で設定する。通知ポリシーは Terraform で管理すると全体が上書きされ、メールアドレスも公開リポジトリに出るため。
 
+## メトリクスとログ
+
+Alloy がミニ PC の中で集め、Grafana Cloud に送る。死活監視で「落ちた」とわかったあと、原因を調べるために使う。
+
+| 種類 | 送るもの |
+| --- | --- |
+| メトリクス | ミニ PC と、すべての名前空間のコンテナの CPU、メモリ、通信量、起動時刻、メモリ不足による停止の回数。ミニ PC のディスクの使用量。間隔は1分 |
+| ログ | blog（本番と staging）と cloudflared |
+| Kubernetes のイベント | すべての名前空間 |
+
+- Vaultwarden と AdGuard Home のログは送らない。IP アドレスや閲覧先が載るため。Alloy には、この2つのログを読む権限も与えない。
+- blog のアクセスログは、訪問者の IP アドレスを `-` に置き換えてから送る。blog の nginx のログの形式を変えるときは、`config.alloy` の置き換えも直す。
+- 死活監視のアクセスのログは送らない。
+- 無料枠は、メトリクスが1万系列、ログが月 50GB、保存は14日。今の設定のメトリクスは約130系列。送るメトリクスは `config.alloy` で選ぶ。
+- ミニ PC のファイルシステムはマウントしない。メトリクスは kubelet から、ログとイベントは Kubernetes API から読む。
+
 ## シークレット
 
 Kubernetes の Secret は `data` と `stringData` の値だけを暗号化し、`*.sops.yaml` として置く。公開鍵は [.sops.yaml](../../.sops.yaml) に書く。
 
 | Secret | キー |
 | --- | --- |
+| [`alloy/grafana-cloud`](../../apps/alloy/grafana-cloud.sops.yaml) | `METRICS_URL`、`METRICS_USERNAME`、`LOGS_URL`、`LOGS_USERNAME`、`TOKEN`: Grafana Cloud の送信先とトークン |
 | [`cloudflared/tunnel-token`](../../apps/cloudflared/tunnel-token.sops.yaml) | `token`: Tunnel のトークン |
 | [`vaultwarden/vaultwarden`](../../apps/vaultwarden/vaultwarden.sops.yaml) | `domain`: Vaultwarden の URL |
 | [`vaultwarden/vaultwarden-backup`](../../apps/vaultwarden/vaultwarden-backup.sops.yaml) | `RESTIC_REPOSITORY`、`RESTIC_PASSWORD`、`AWS_ACCESS_KEY_ID`、`AWS_SECRET_ACCESS_KEY` |
@@ -138,7 +163,7 @@ Kubernetes の Secret は `data` と `stringData` の値だけを暗号化し、
 | Secret `flux-system/sops-age` | `age.agekey`: age の秘密鍵。Mac の `~/Library/Application Support/sops/age/keys.txt` と同じもの |
 | Cloudflare | R2 のバケット `homelab-tfstate`、R2 の API トークンと Terraform 用の API トークン（それぞれ読み取り用と書き込み用） |
 | GitHub Actions の Variables | `CLOUDFLARE_ACCOUNT_ID` |
-| Grafana Cloud | Synthetic Monitoring のアクセストークン、通知先のメールアドレス、通知ポリシー |
+| Grafana Cloud | Synthetic Monitoring のアクセストークン、Alloy 用の Access Policy とトークン（権限は `metrics:write` と `logs:write`）、通知先のメールアドレス、通知ポリシー |
 | GitHub Actions の Secrets | `ACCESS_ALLOWED_EMAIL`、`CLOUDFLARE_API_TOKEN`、`GRAFANA_SM_ACCESS_TOKEN`、`TFSTATE_ACCESS_KEY_ID`、`TFSTATE_SECRET_ACCESS_KEY`。`CLOUDFLARE_API_TOKEN` と `TFSTATE_*` は読み取り用 |
 | GitHub の Environment `terraform-apply` の Secrets | 書き込み用の `CLOUDFLARE_API_TOKEN`、`TERRAFORM_GITHUB_TOKEN`（このリポジトリだけに使える fine-grained PAT。権限は Administration の書き込みと Actions の読み取り）、`TFSTATE_ACCESS_KEY_ID`、`TFSTATE_SECRET_ACCESS_KEY` |
 | Tailscale | MagicDNS、HTTPS Certificates、キー期限の無効化、Global nameservers、ミニ PC での `tailscale serve` と `tailscale set`（[AdGuard Home の設定](../guide/adguard.md#設定し直す)） |
@@ -151,6 +176,7 @@ Kubernetes の Secret は `data` と `stringData` の値だけを暗号化し、
 homelab/
 ├── apps/
 │   ├── adguard/
+│   ├── alloy/
 │   ├── blog/          # base（共通）、staging、production
 │   ├── cloudflared/
 │   └── vaultwarden/   # 本体、毎日のバックアップ、手で動かす復元用の Job

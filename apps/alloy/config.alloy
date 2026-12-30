@@ -1,0 +1,150 @@
+// Metrics of the node and the Pods, from the kubelet
+
+prometheus.scrape "cadvisor" {
+	targets = [{
+		__address__ = sys.env("NODE_IP") + ":10250",
+		instance    = "homelab",
+	}]
+	job_name          = "cadvisor"
+	scheme            = "https"
+	metrics_path      = "/metrics/cadvisor"
+	scrape_interval   = "1m"
+	bearer_token_file = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+
+	tls_config {
+		ca_file = "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+	}
+
+	forward_to = [prometheus.relabel.cadvisor.receiver]
+}
+
+// The free tier counts series, so send only what is needed
+prometheus.relabel "cadvisor" {
+	rule {
+		source_labels = ["__name__"]
+		regex         = "up|machine_(cpu_cores|memory_bytes)|container_(cpu_usage_seconds_total|cpu_cfs_throttled_periods_total|cpu_cfs_periods_total|memory_working_set_bytes|spec_memory_limit_bytes|oom_events_total|start_time_seconds|fs_usage_bytes|fs_limit_bytes|network_receive_bytes_total|network_transmit_bytes_total)"
+		action        = "keep"
+	}
+
+	// Keep the containers, the whole node (id="/") and the network of each Pod.
+	// The rest are sums per Pod or cgroup, which would be counted twice.
+	rule {
+		source_labels = ["__name__", "container", "id", "interface"]
+		regex         = "(up|machine_.+);.*|[^;]+;[^;]+;.*|[^;]+;;/;.*|[^;]+;;[^;]*;eth0"
+		action        = "keep"
+	}
+
+	// Virtual interfaces and in-memory file systems of the node
+	rule {
+		source_labels = ["interface"]
+		regex         = "cni.*|flannel.*|veth.*"
+		action        = "drop"
+	}
+
+	rule {
+		source_labels = ["device"]
+		regex         = "/run.*|/tmp|/dev/shm"
+		action        = "drop"
+	}
+
+	rule {
+		regex  = "id|name|image|boot_id|machine_id|system_uuid"
+		action = "labeldrop"
+	}
+
+	forward_to = [prometheus.remote_write.grafana_cloud.receiver]
+}
+
+prometheus.remote_write "grafana_cloud" {
+	external_labels = {cluster = "homelab"}
+
+	endpoint {
+		url = sys.env("METRICS_URL")
+
+		basic_auth {
+			username = sys.env("METRICS_USERNAME")
+			password = sys.env("TOKEN")
+		}
+	}
+}
+
+// Logs of the blog and cloudflared. Adding a namespace also needs a
+// RoleBinding in rbac.yaml.
+
+discovery.kubernetes "pods" {
+	role = "pod"
+
+	namespaces {
+		names = ["blog-production", "blog-staging", "cloudflared"]
+	}
+}
+
+discovery.relabel "pods" {
+	targets = discovery.kubernetes.pods.targets
+
+	rule {
+		source_labels = ["__meta_kubernetes_namespace"]
+		target_label  = "namespace"
+	}
+
+	rule {
+		source_labels = ["__meta_kubernetes_pod_name"]
+		target_label  = "pod"
+	}
+
+	rule {
+		source_labels = ["__meta_kubernetes_pod_container_name"]
+		target_label  = "container"
+	}
+
+	rule {
+		target_label = "job"
+		replacement  = "pods"
+	}
+}
+
+loki.source.kubernetes "pods" {
+	targets    = discovery.relabel.pods.output
+	forward_to = [loki.process.pods.receiver]
+}
+
+loki.process "pods" {
+	stage.match {
+		selector = "{namespace=~\"blog-.+\"}"
+
+		// Uptime checks arrive every minute
+		stage.drop {
+			expression          = "synthetic-monitoring-agent"
+			drop_counter_reason = "uptime_check"
+		}
+
+		// The last field of the access log is the visitor's IP address
+		// (X-Forwarded-For), which must not leave the cluster. Lines end with "\n".
+		stage.replace {
+			expression = "\" \"([^\"]*)\"\\s*$"
+			replace    = "-"
+		}
+	}
+
+	forward_to = [loki.write.grafana_cloud.receiver]
+}
+
+// Kubernetes events of all namespaces
+
+loki.source.kubernetes_events "cluster" {
+	job_name   = "events"
+	forward_to = [loki.write.grafana_cloud.receiver]
+}
+
+loki.write "grafana_cloud" {
+	external_labels = {cluster = "homelab"}
+
+	endpoint {
+		url = sys.env("LOGS_URL")
+
+		basic_auth {
+			username = sys.env("LOGS_USERNAME")
+			password = sys.env("TOKEN")
+		}
+	}
+}
